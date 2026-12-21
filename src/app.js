@@ -4,7 +4,8 @@ import { loadLastBook, loadPosition, saveLastBook, savePosition } from './storag
 
 const MAX_PAGE_WIDTH = 680;
 const GAP = 40; // style.css의 column-gap과 같아야 한다.
-const SWIPE_MIN = 40;
+const SWIPE_MIN = 30; // 이보다 적게 움직이면 탭으로 본다.
+const LONG_PRESS = 500;
 
 const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek, smaller, larger, measure] =
   ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure'].map((id) => document.getElementById(id));
@@ -184,21 +185,27 @@ addEventListener('keydown', (event) => {
   goTo(keys[event.key]());
 });
 
-stage.addEventListener('click', (event) => {
-  if (!getSelection().isCollapsed) return; // 글자를 선택하는 중이면 넘기지 않는다.
-  goTo(event.clientX < innerWidth / 3 ? page - 1 : page + 1);
+// 탭과 스와이프를 한곳에서 가른다. 손가락은 누르는 동안 조금씩 밀리므로 click에만 기대면 놓치는 탭이 생긴다.
+let press = null;
+stage.addEventListener('pointerdown', (event) => {
+  // 두 손가락 확대나, 글자 선택을 푸는 누름은 넘기지 않는다.
+  const usable = event.isPrimary && event.button === 0 && getSelection().isCollapsed;
+  press = usable ? { x: event.clientX, y: event.clientY, time: event.timeStamp } : null;
 });
-
-let touchStart = null;
-stage.addEventListener('touchstart', ({ touches }) => {
-  touchStart = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
-}, { passive: true });
-stage.addEventListener('touchend', ({ changedTouches }) => {
-  if (!touchStart || !getSelection().isCollapsed) return;
-  const dx = changedTouches[0].clientX - touchStart.x;
-  const dy = changedTouches[0].clientY - touchStart.y;
-  if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy)) goTo(dx < 0 ? page + 1 : page - 1);
-}, { passive: true });
+stage.addEventListener('pointercancel', () => { press = null; });
+stage.addEventListener('pointerup', (event) => {
+  if (!press || !event.isPrimary) return;
+  const { x, y, time } = press;
+  press = null;
+  const dx = event.clientX - x;
+  const dy = event.clientY - y;
+  const isTouch = event.pointerType !== 'mouse';
+  if (isTouch && Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy)) {
+    goTo(dx < 0 ? page + 1 : page - 1);
+  } else if (Math.hypot(dx, dy) < (isTouch ? SWIPE_MIN : 5) && event.timeStamp - time < LONG_PRESS && getSelection().isCollapsed) {
+    goTo(x < innerWidth / 3 ? page - 1 : page + 1);
+  }
+});
 
 seek.addEventListener('input', () => goTo(seek.valueAsNumber - 1));
 

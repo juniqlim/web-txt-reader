@@ -16,11 +16,12 @@ body {
   font-family: "Apple SD Gothic Neo", system-ui, sans-serif;
 }
 header, footer { padding: 10px 20px; color: var(--muted); font-size: 14px; }
-header { display: flex; gap: 16px; align-items: center; }
-header button { flex: none; padding: 6px 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+header { display: flex; gap: 16px; align-items: center; padding-block: 2px; }
+header button, .open { min-width: 44px; min-height: 44px; touch-action: manipulation; } /* 빠르게 눌러도 확대되지 않게 한다. */
+header button { flex: none; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
 header button:disabled { opacity: 0.35; cursor: default; }
-#font { flex: none; display: flex; align-items: baseline; margin-left: auto; }
-#font button { width: 36px; line-height: 1; }
+#font { flex: none; display: flex; margin-left: auto; }
+#font button { width: 44px; line-height: 1; }
 #font #smaller { font-size: 13px; }
 #font #larger { font-size: 20px; }
 #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -33,10 +34,10 @@ footer { display: flex; justify-content: center; align-items: center; gap: 12px;
 #seek::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--muted); }
 #seek:disabled { display: none; }
 #status { min-width: 6em; text-align: right; }
-.open { flex: none; padding: 6px 0; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.open { flex: none; display: flex; align-items: center; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .open input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .open:focus-within { outline: 2px solid currentColor; outline-offset: 4px; }
-#stage { position: relative; min-width: 0; padding: 12px 24px 4px; touch-action: pan-y pinch-zoom; }
+#stage { position: relative; min-width: 0; padding: 12px 24px 4px; touch-action: pinch-zoom; -webkit-tap-highlight-color: transparent; }
 /* 폭(--page)은 app.js가 정수 px로 넣는다. 소수 폭이면 페이지가 쌓일수록 어긋난다. */
 #book, #measure {
   width: var(--page, 100%);
@@ -85,3 +86,7 @@ footer { display: flex; justify-content: center; align-items: center; gap: 12px;
   animation: slide 1.2s ease-in-out infinite;
 }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
+/* 손가락으로 빠르게 넘기다 글자가 선택되면 다음 탭이 막힌다. */
+@media (pointer: coarse) {
+  #book { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
