@@ -1,5 +1,6 @@
 import { decodeText, toParagraphs } from './text.js';
 import { clampPage, firstIndex, pageCount } from './paging.js';
+import { loadLastBook, loadPosition, saveLastBook, savePosition } from './storage.js';
 
 const MAX_PAGE_WIDTH = 680;
 const GAP = 40; // style.css의 column-gap과 같아야 한다.
@@ -8,7 +9,7 @@ const SWIPE_MIN = 40;
 const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek, smaller, larger, measure] =
   ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure'].map((id) => document.getElementById(id));
 
-let opened = false;
+let current = null; // 열려 있는 책 { name, bytes }
 let page = 0;
 let total = 1;
 let pageWidth = 0;
@@ -63,11 +64,13 @@ function show(next) {
 
 function relayout() {
   layout();
-  if (opened) show(measure.children.length ? pageOf(anchor) : 0);
+  if (current) show(measure.children.length ? pageOf(anchor) : 0);
 }
 
 function goTo(next) {
-  if (opened) anchor = show(next);
+  if (!current) return;
+  anchor = show(next);
+  savePosition(current, anchor);
 }
 
 function layout() {
@@ -78,31 +81,57 @@ function layout() {
   total = pageCount(measure.scrollWidth, pageWidth, GAP);
 }
 
-function render(name, paragraphs) {
+function render(book) {
+  const paragraphs = toParagraphs(decodeText(book.bytes));
   measure.replaceChildren(...paragraphs.map(createParagraph));
-  title.textContent = name;
-  opened = true;
-  layout();
-  goTo(0);
+  title.textContent = book.name;
+  current = book;
+  const saved = loadPosition(book);
+  const exists = saved && saved.index < (paragraphs[saved.paragraph]?.length ?? 0);
+  anchor = exists ? saved : { paragraph: 0, index: 0 };
+  relayout();
 }
 
 const nextPaint = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
-let latest = 0; // 여는 중에 다른 파일을 열면 먼저 연 파일의 결과는 버린다.
-async function openFile(file) {
-  if (!file) return;
+let latest = 0; // 여는 중에 다른 책을 열면 먼저 연 책의 결과는 버린다.
+async function openBook(name, readBytes) {
   const id = ++latest;
-  loadingName.textContent = file.name;
+  loadingName.textContent = name;
   loading.hidden = false;
   try {
     await nextPaint(); // 화면을 멈추는 작업 전에 진행 표시부터 그린다.
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (id === latest) render(file.name, toParagraphs(decodeText(bytes)));
+    const book = { name, bytes: await readBytes() };
+    if (id !== latest) return null;
+    render(book);
+    return book;
   } catch (error) {
     console.error(error);
     if (id === latest) status.textContent = '파일을 읽지 못했어요. 다시 골라주세요.';
+    return null;
   } finally {
     if (id === latest) loading.hidden = true;
+  }
+}
+
+async function openFile(file) {
+  if (!file) return;
+  const book = await openBook(file.name, async () => new Uint8Array(await file.arrayBuffer()));
+  if (!book) return;
+  try {
+    await saveLastBook(book);
+    await navigator.storage?.persist?.(); // 브라우저가 공간을 정리할 때 책을 지우지 않게 부탁한다.
+  } catch (error) {
+    console.error('책을 저장하지 못했다. 다음에 다시 골라야 한다.', error);
+  }
+}
+
+async function resumeLastBook() {
+  try {
+    const book = await loadLastBook();
+    if (book && latest === 0) await openBook(book.name, () => book.bytes); // 그새 다른 책을 열었으면 그대로 둔다.
+  } catch (error) {
+    console.error('저장한 책을 불러오지 못했다.', error);
   }
 }
 
@@ -191,3 +220,4 @@ labelTheme();
 new ResizeObserver(relayout).observe(stage);
 
 navigator.serviceWorker?.register('sw.js').catch((error) => console.error('오프라인 준비 실패', error));
+resumeLastBook();
