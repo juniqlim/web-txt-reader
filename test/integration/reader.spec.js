@@ -255,3 +255,32 @@ test('저장된 글자 크기가 잘못됐으면 기본 크기를 쓴다', async
   await page.reload();
   expect(await fontSize(page)).toBe(19);
 });
+
+test('줄 간격을 바꿔도 읽던 글자가 보이고, 새로고침해도 간격을 유지한다', async ({ page }) => {
+  const ratio = () => page.locator('#book').evaluate((book) => {
+    const { lineHeight, fontSize } = getComputedStyle(book);
+    return Math.round(parseFloat(lineHeight) / parseFloat(fontSize) * 10) / 10;
+  });
+  await open(page, unevenText);
+  await showBars(page);
+  await page.getByRole('slider').fill(String(Math.round((await total(page)) / 2)));
+  const [letter] = await pageRange(page);
+  expect(await ratio()).toBe(1.8);
+  const button = page.getByRole('button', { name: '줄 간격' });
+  for (const expected of [2.1, 2.4, 1.5, 1.8, 2.1]) {
+    await button.click();
+    expect(await ratio()).toBe(expected);
+    await expectVisible(page, letter);
+  }
+  await page.reload();
+  expect(await ratio()).toBe(2.1);
+});
+
+test('좁은 화면에서도 위쪽 바의 버튼이 겹치거나 넘치지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, longText);
+  await showBars(page);
+  const boxes = await page.locator('header .open, header button').evaluateAll((all) => all.map((element) => element.getBoundingClientRect()).map(({ left, right }) => ({ left, right })));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].left).toBeGreaterThanOrEqual(boxes[i - 1].right);
+  expect(boxes.at(-1).right).toBeLessThanOrEqual(320);
+});

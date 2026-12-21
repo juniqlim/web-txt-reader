@@ -8,8 +8,8 @@ const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 30; // 이보다 적게 움직이면 탭으로 본다.
 const LONG_PRESS = 500;
 
-const [fileInput, title, stage, book, totalLabel, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump, header, footer] =
-  ['file', 'title', 'stage', 'book', 'total', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump', 'header', 'footer'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, totalLabel, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump, header, footer, spacing] =
+  ['file', 'title', 'stage', 'book', 'total', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump', 'header', 'footer', 'spacing'].map((id) => document.getElementById(id));
 
 let current = null; // 열려 있는 책 { name, bytes }
 let page = 0;
@@ -267,9 +267,20 @@ smaller.addEventListener('click', () => setFontSize(fontSize - FONT.step));
 larger.addEventListener('click', () => setFontSize(fontSize + FONT.step));
 setFontSize(fontSize);
 
+const LINE_HEIGHTS = [1.5, 1.8, 2.1, 2.4];
+let lineHeight = Number(localStorage.getItem('lineHeight'));
+if (!LINE_HEIGHTS.includes(lineHeight)) lineHeight = 1.8;
+stage.style.setProperty('--line-height', lineHeight);
+spacing.addEventListener('click', () => {
+  lineHeight = LINE_HEIGHTS[(LINE_HEIGHTS.indexOf(lineHeight) + 1) % LINE_HEIGHTS.length];
+  localStorage.setItem('lineHeight', lineHeight);
+  stage.style.setProperty('--line-height', lineHeight);
+  relayout();
+});
+
 // 마우스로 버튼을 누른 뒤에도 스페이스로 페이지를 넘길 수 있게 한다.
 header.addEventListener('click', (event) => {
-  if (event.detail && event.target.matches('button')) event.target.blur();
+  if (event.detail) event.target.closest('button')?.blur();
 });
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');

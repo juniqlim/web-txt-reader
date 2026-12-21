@@ -43,6 +43,7 @@ header button { flex: none; padding: 0; border: 0; background: none; color: var(
 header button:disabled { opacity: 0.35; cursor: default; }
 #font { flex: none; display: flex; margin-left: auto; }
 #font button { width: 44px; line-height: 1; }
+#spacing svg { display: block; margin: auto; }
 #font #smaller { font-size: 13px; }
 #font #larger { font-size: 20px; }
 #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -77,7 +78,7 @@ footer {
   height: 100%;
   overflow: hidden;
   font-size: var(--font-size, 19px);
-  line-height: 1.8;
+  line-height: var(--line-height, 1.8);
   overflow-wrap: anywhere;
 }
 #book { margin: 0 auto; }
