@@ -5,6 +5,8 @@ test('홈 화면에 앱으로 설치할 정보와 아이콘이 있다', async ({
   const manifestUrl = await page.locator('link[rel=manifest]').evaluate((link) => link.href);
   const manifest = await (await request.get(manifestUrl)).json();
   expect(manifest.display).toBe('standalone');
+  const appleTitle = await page.locator('meta[name=apple-mobile-web-app-title]').getAttribute('content');
+  expect([await page.title(), appleTitle, manifest.name, manifest.short_name]).toEqual(Array(4).fill('Reader'));
   const touchIcon = await page.locator('link[rel=apple-touch-icon]').evaluate((link) => link.href);
   for (const url of [touchIcon, ...manifest.icons.map((icon) => new URL(icon.src, manifestUrl).href)]) {
     expect((await request.get(url)).headers()['content-type']).toBe('image/png');

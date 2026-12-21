@@ -1,6 +1,6 @@
 {
-  "name": "TXT 리더",
-  "short_name": "TXT 리더",
+  "name": "Reader",
+  "short_name": "Reader",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
