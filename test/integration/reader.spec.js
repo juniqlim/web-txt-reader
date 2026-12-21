@@ -60,3 +60,16 @@ test('화면 크기가 바뀌어도 읽던 위치 근처에 머문다', async ({
     expect(now).toBe(n);
   }).toPass();
 });
+
+test('파일을 화면에 끌어다 놓으면 열린다', async ({ page }) => {
+  const prevented = await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['끌어온 파일'], 'drop.txt', { type: 'text/plain' }));
+    const fire = (type) => !document.body.dispatchEvent(
+      new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+    return [fire('dragover'), fire('drop')];
+  });
+  expect(prevented).toEqual([true, true]); // 막지 않으면 브라우저가 파일로 이동해 버린다.
+  await expect(page.locator('#book p')).toHaveText('끌어온 파일');
+  await expect(page.locator('#title')).toHaveText('drop.txt');
+});

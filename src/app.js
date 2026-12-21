@@ -63,6 +63,13 @@ fileInput.addEventListener('change', async () => {
   fileInput.blur();
 });
 
+// 기본 동작을 막지 않으면 브라우저가 놓은 파일로 이동해 버린다.
+addEventListener('dragover', (event) => event.preventDefault());
+addEventListener('drop', (event) => {
+  event.preventDefault();
+  tryOpen(event.dataTransfer.files[0]);
+});
+
 const keys = {
   ArrowRight: () => page + 1,
   PageDown: () => page + 1,
