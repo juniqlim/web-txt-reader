@@ -32,7 +32,8 @@ const REPEATS = 3; // 이만큼 되풀이되면 머리말로 본다.
 
 // 쪽마다 숫자만 다른 머리말을 같은 것으로 본다. OCR은 띄어쓰기가 들쭉날쭉해 공백도 뺀다.
 const headerKey = ({ text }) => text.replace(/\s/g, '').replace(/\d+/g, '#');
-const isPageNumber = ({ text }) => /^[\divxlc\s\-–|·.]+$/i.test(text) && text.length <= 8;
+const isPageNumber = ({ text }) =>
+  (/^[\divxlc\s\-–|·.]+$/i.test(text) && text.length <= 8) || /^\d+\s*\||\|\s*\d+$/.test(text);
 
 function removeHeaders(pages) {
   const edges = pages.map((lines) => {
@@ -72,6 +73,9 @@ function startsParagraph(line, previous) {
   if (Math.abs(line.size - previous.size) > previous.size * 0.2) return true;
   if (/^[a-z]/.test(line.text) && /[a-z,-]$/i.test(previous.text)) return false; // 영어 문장이 이어지는 중
   if (line.gap > line.column.spacing * 1.5) return true;
+  const isFull = previous.column.right - previous.right < line.size;
+  // OCR은 마침표를 자주 빠뜨리므로 "다"와 "요"로 끝나도 문장이 끝난 것으로 본다.
+  if (isFull && HANGUL.test(line.text[0]) && !/[\d.?!:;”"’')\]다요]$/.test(previous.text) && line.gap <= line.column.spacing * 1.5) return false;
   const indent = line.left - line.column.left;
   if (!BULLET.test(previous.text) && indent > line.size * 0.7 && indent < line.size * 5 && previous.left - previous.column.left < line.size * 0.7) return true;
   // 다음 줄의 첫 단어가 들어갈 자리가 남았는데도 줄을 바꿨으면 문단이 끝난 것이다.

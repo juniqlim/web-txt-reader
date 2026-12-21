@@ -83,3 +83,20 @@ test('여러 쪽에 되풀이되는 머리말과 쪽 번호를 지운다', () =>
 test('되풀이되지 않는 첫 줄은 지우지 않는다', () => {
   assert.ok(linesToText([page('1장 시작', full), page('다른 첫 줄', full)]).includes('1장 시작'));
 });
+
+test('문장이 끝나지 않은 채 단 끝까지 찬 줄은 다음 줄을 들여 썼어도 잇는다', () => {
+  const indented = { text: '이어지는 글이다.', left: 120 };
+  assert.equal(paragraphs(page(full, full, indented)).length, 1);
+  assert.equal(paragraphs(page(full, `${full.slice(0, -1)}.`, indented)).length, 2);
+});
+
+test('세로줄로 쪽 번호를 나눈 머리말은 한 번만 나와도 지운다', () => {
+  assert.equal(linesToText([page('확산과 미래 | 485', full), page('486 | 8장', full)]), `${full} ${full}`);
+  assert.ok(linesToText([page(full, 'a | b', full, full, full)]).includes('a | b'));
+});
+
+test('단을 꽉 채운 영어 소제목과 쪽 번호로 끝나는 목차 줄은 다음 줄과 잇지 않는다', () => {
+  const at = (text, left) => ({ text, left, right: 300 });
+  assert.equal(paragraphs(page(at('The Good Idea of Demeter', 100), at('The more objects you talk to', 120), at('the greater your risk', 100))).length, 2);
+  assert.equal(paragraphs(page(at('첫째 이야기를 시작하며 28', 100), at('둘째 이야기를 마치며 31', 120))).length, 2);
+});
