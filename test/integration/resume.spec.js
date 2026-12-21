@@ -49,3 +49,83 @@ test('저장할 수 없는 브라우저에서도 책은 읽을 수 있다', asyn
   await goTo(page, 2);
   await expect(status(page)).toHaveText(/^2 \//);
 });
+
+test('저장한 책을 다 읽어오기 전에도 읽던 쪽이 바로 보인다', async ({ page }) => {
+  // 새로고침한 뒤에는 저장소가 영영 응답하지 않게 해, 책 없이 그린 화면만 본다.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('hold')) IDBFactory.prototype.open = () => ({});
+  });
+  await page.goto('/');
+  await open(page, 'a.txt', bookText('<b>가</b>'));
+  await page.getByRole('button', { name: '글자 크게' }).click();
+  await goTo(page, 7);
+  const seen = () => page.evaluate(() => ['title', 'status', 'book'].map((id) => document.getElementById(id).textContent)
+    .concat(getComputedStyle(document.getElementById('book')).fontSize, document.getElementById('book').offsetWidth));
+  const before = await seen();
+  await page.evaluate(() => sessionStorage.setItem('hold', '1'));
+  await page.reload();
+  expect(await seen()).toEqual(before);
+  await expect(page.locator('#loading')).toBeHidden();
+  await expect(page.getByRole('slider')).toHaveValue('7');
+  expect(await page.locator('#book b').count()).toBe(0);
+});
+
+test('저장한 책이 지워졌으면 처음 화면으로 돌아간다', async ({ page }) => {
+  await page.goto('/');
+  await open(page, 'a.txt', bookText('가'));
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('web-txt-reader');
+    request.onsuccess = resolve;
+    request.onerror = reject;
+  }));
+  await page.reload();
+  await expect(page.locator('#book')).toContainText('끌어다 놓으세요');
+  await expect(page.locator('#title')).toHaveText('');
+});
+
+test('같은 책을 다시 골라도 여는 중임을 보여준다', async ({ page }) => {
+  await page.goto('/');
+  await open(page, 'a.txt', bookText('가'));
+  await page.evaluate(() => { File.prototype.arrayBuffer = () => new Promise(() => {}); });
+  await page.locator('#file').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('가') });
+  await expect(page.locator('#loading')).toBeVisible();
+});
+
+test('저장한 책을 못 읽어와도 그새 고른 책은 끊기지 않고 열린다', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('fail')) return;
+    const readFile = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      await new Promise((resolve) => { window.finishReading = resolve; });
+      return readFile.call(this);
+    };
+    IDBFactory.prototype.open = () => {
+      const request = { error: new Error('저장소 고장') };
+      window.failStorage = () => request.onerror();
+      return request;
+    };
+  });
+  await page.goto('/');
+  await open(page, 'a.txt', bookText('가'));
+  await page.evaluate(() => sessionStorage.setItem('fail', '1'));
+  await page.reload();
+  await page.locator('#file').setInputFiles({ name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from('나') });
+  await page.waitForFunction(() => window.finishReading);
+  await page.evaluate(() => failStorage());
+  await page.waitForTimeout(200);
+  await page.evaluate(() => finishReading());
+  await expect(page.locator('#title')).toHaveText('b.txt');
+  await expect(page.locator('#book')).toHaveText('나');
+});
+
+test('떠나려다 취소해도 계속 읽을 수 있다', async ({ page }) => {
+  await page.goto('/');
+  await open(page, 'a.txt', bookText('가'));
+  await goTo(page, 7);
+  await page.evaluate(() => { dispatchEvent(new Event('beforeunload')); });
+  await expect(page.locator('#measure')).toHaveJSProperty('hidden', true);
+  await expect(page.locator('#measure')).toHaveJSProperty('hidden', false);
+  await expect(status(page)).toHaveText(/^7 \//);
+  await page.keyboard.press('ArrowRight');
+  await expect(status(page)).toHaveText(/^8 \//);
+});

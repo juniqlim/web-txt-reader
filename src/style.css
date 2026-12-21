@@ -59,6 +59,7 @@ footer { display: flex; justify-content: center; align-items: center; gap: 12px;
   column-gap: 40px;
   column-fill: auto;
 }
+#measure[hidden] { display: none; }
 #stage p { margin: 0 0 0.6em; text-indent: 1em; }
 #stage .continued { text-indent: 0; }
 #loading {

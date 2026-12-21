@@ -59,16 +59,30 @@ function show(next) {
   seek.max = total;
   seek.value = page + 1;
   status.textContent = `${page + 1} / ${total}`;
+  saveScreen();
   return start;
 }
 
+// 다음에 열 때 index.html이 책을 읽어오기 전에 먼저 그릴 화면
+function saveScreen() {
+  localStorage.setItem('screen', JSON.stringify({
+    style: stage.style.cssText,
+    book: book.innerHTML,
+    title: title.textContent,
+    status: status.textContent,
+    page: page + 1,
+    total,
+  }));
+}
+
 function relayout() {
+  if (measure.hidden) return; // 떠나는 중
   layout();
   if (current) show(measure.children.length ? pageOf(anchor) : 0);
 }
 
 function goTo(next) {
-  if (!current) return;
+  if (!current || measure.hidden) return;
   anchor = show(next);
   savePosition(current, anchor);
 }
@@ -95,12 +109,12 @@ function render(book) {
 const nextPaint = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
 let latest = 0; // 여는 중에 다른 책을 열면 먼저 연 책의 결과는 버린다.
-async function openBook(name, readBytes) {
+async function openBook(name, readBytes, alreadyShown = false) {
   const id = ++latest;
   loadingName.textContent = name;
-  loading.hidden = false;
+  loading.hidden = alreadyShown;
   try {
-    await nextPaint(); // 화면을 멈추는 작업 전에 진행 표시부터 그린다.
+    await nextPaint(); // 화면을 멈추는 작업 전에 보여줄 것부터 그린다.
     const book = { name, bytes: await readBytes() };
     if (id !== latest) return null;
     render(book);
@@ -127,11 +141,18 @@ async function openFile(file) {
 }
 
 async function resumeLastBook() {
+  let book;
   try {
-    const book = await loadLastBook();
-    if (book && latest === 0) await openBook(book.name, () => book.bytes); // 그새 다른 책을 열었으면 그대로 둔다.
+    book = await loadLastBook();
   } catch (error) {
     console.error('저장한 책을 불러오지 못했다.', error);
+  }
+  if (latest > 0) return; // 그새 다른 책을 골랐으면 그대로 둔다.
+  if (book) {
+    await openBook(book.name, () => book.bytes, title.textContent === book.name);
+  } else if (localStorage.getItem('screen')) {
+    localStorage.removeItem('screen'); // 책 없이 화면만 남았으면 넘길 수 없으니 처음 화면으로 돌아간다.
+    location.reload();
   }
 }
 
@@ -220,4 +241,13 @@ labelTheme();
 new ResizeObserver(relayout).observe(stage);
 
 navigator.serviceWorker?.register('sw.js').catch((error) => console.error('오프라인 준비 실패', error));
+// 펼쳐 둔 책 전체가 남아 있으면 Chrome이 새로고침할 때 정리하느라 1초 넘게 걸리므로 떠나기 전에 접는다.
+addEventListener('beforeunload', () => {
+  measure.hidden = true;
+  setTimeout(() => { // 이동이 취소되어 이 화면에 남았으면 다시 펼친다.
+    measure.hidden = false;
+    relayout();
+  }, 3000);
+});
+
 resumeLastBook();
