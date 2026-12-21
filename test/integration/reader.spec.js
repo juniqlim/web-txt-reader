@@ -51,14 +51,35 @@ test('마지막 페이지에 마지막 문단이 온전히 보인다', async ({ 
   expect(last[1]).toBeLessThanOrEqual(view[1] + 1);
 });
 
-test('화면 크기가 바뀌어도 읽던 위치 근처에 머문다', async ({ page }) => {
-  await open(page, longText);
-  await page.keyboard.press('End');
-  await page.setViewportSize({ width: 390, height: 600 });
-  await expect(async () => {
-    const [now, n] = (await status(page).textContent()).split(' / ').map(Number);
-    expect(now).toBe(n);
-  }).toPass();
+// 문단 길이가 고르지 않으면 쪽 비율만으로는 읽던 곳을 찾을 수 없다.
+const unevenText = Array.from({ length: 300 }, (_, i) =>
+  i < 150 ? `짧은 문단 ${i}` : `${i}번째 긴 문단입니다. `.repeat(20)).join('\n');
+
+// 지금 쪽의 첫 글자를 기억해 두고, 나중에 그 글자가 화면에 있는지 확인한다.
+const markFirstLetter = (page) => page.evaluate(() => {
+  const { left, top } = document.querySelector('#book').getBoundingClientRect();
+  window.mark = document.caretRangeFromPoint(left + 1, top + 12);
+  window.mark.setEnd(window.mark.startContainer, window.mark.startOffset + 1);
+});
+const markVisible = (page) => page.evaluate(() => {
+  const view = document.querySelector('#book').getBoundingClientRect();
+  const letter = window.mark.getBoundingClientRect();
+  return letter.left >= view.left - 1 && letter.right <= view.right + 1;
+});
+
+test('화면 크기를 바꿨다 되돌려도 읽던 글자가 보인다', async ({ page }) => {
+  await open(page, unevenText);
+  const n = await total(page);
+  await page.getByRole('slider').fill(String(Math.round(n / 2)));
+  await markFirstLetter(page);
+  const original = page.viewportSize();
+  for (const size of [{ width: 390, height: 600 }, { width: 700, height: 390 }, original]) {
+    const before = await status(page).textContent();
+    await page.setViewportSize(size);
+    await expect(status(page)).not.toHaveText(before);
+    expect(await markVisible(page)).toBe(true);
+  }
+  await expect(status(page)).toHaveText(`${Math.round(n / 2)} / ${n}`);
 });
 
 test('파일을 화면에 끌어다 놓으면 열린다', async ({ page }) => {

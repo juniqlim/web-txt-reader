@@ -1,5 +1,5 @@
 import { decodeText, toParagraphs } from './text.js';
-import { clampPage, pageCount, remapPage } from './paging.js';
+import { clampPage, firstIndex, pageCount } from './paging.js';
 
 const MAX_PAGE_WIDTH = 680;
 const GAP = 40; // style.css의 column-gap과 같아야 한다.
@@ -12,7 +12,7 @@ let opened = false;
 let page = 0;
 let total = 1;
 let pageWidth = 0;
-let anchor = { page: 0, total: 1 }; // 마지막으로 직접 넘긴 위치. 크기를 계속 바꿔도 오차가 쌓이지 않게 한다.
+let anchor = null; // 마지막으로 직접 넘긴 쪽의 첫 글자. 쪽이 다시 나뉘면 이 글자를 찾아간다.
 
 function show(next) {
   page = clampPage(next, total);
@@ -23,10 +23,39 @@ function show(next) {
   status.textContent = opened ? `${page + 1} / ${total}` : '';
 }
 
+function letterRange(paragraph, index) {
+  const range = document.createRange();
+  range.setStart(paragraph.firstChild, index);
+  range.setEnd(paragraph.firstChild, index + 1);
+  return range;
+}
+
+function pageOf(range) {
+  const x = range.getBoundingClientRect().left - book.getBoundingClientRect().left + book.scrollLeft;
+  return Math.floor((x + 1) / (pageWidth + GAP));
+}
+
+function markAnchor() {
+  const paragraphs = book.children;
+  const onPage = (paragraph) => (i) => pageOf(letterRange(paragraph, i)) >= page;
+  const next = firstIndex(paragraphs.length, (i) => onPage(paragraphs[i])(0));
+  // 앞 문단이 이 쪽까지 이어졌으면 그 문단의 중간이 첫 글자다.
+  const previous = paragraphs[next - 1];
+  const length = previous?.textContent.length ?? 0;
+  const index = previous ? firstIndex(length, onPage(previous)) : 0;
+  const found = index < length ? letterRange(previous, index) : paragraphs[next] && letterRange(paragraphs[next], 0);
+  anchor = found ?? null; // 빈 파일이면 글자가 없다.
+}
+
+function relayout() {
+  layout();
+  show(anchor ? pageOf(anchor) : 0);
+}
+
 function goTo(next) {
   if (!opened) return;
   show(next);
-  anchor = { page, total };
+  markAnchor();
 }
 
 function layout() {
@@ -128,7 +157,4 @@ themeButton.addEventListener('click', (event) => {
 systemDark.addEventListener('change', labelTheme);
 labelTheme();
 
-new ResizeObserver(() => {
-  layout();
-  show(remapPage(anchor.page, anchor.total, total));
-}).observe(stage);
+new ResizeObserver(relayout).observe(stage);

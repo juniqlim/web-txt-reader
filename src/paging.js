@@ -4,6 +4,14 @@ export const pageCount = (scrollWidth, pageWidth, gap) =>
 
 export const clampPage = (page, total) => Math.min(Math.max(page, 0), total - 1);
 
-// 첫 페이지는 첫 페이지로, 마지막 페이지는 마지막 페이지로 대응시킨다.
-export const remapPage = (page, oldTotal, newTotal) =>
-  oldTotal <= 1 ? 0 : clampPage(Math.floor((page * (newTotal - 1)) / (oldTotal - 1)), newTotal);
+// 0..length에서 조건이 처음 참이 되는 위치를 이진 탐색한다. 한번 참이면 뒤로도 참이어야 한다.
+export function firstIndex(length, matches) {
+  let low = 0;
+  let high = length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (matches(middle)) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
