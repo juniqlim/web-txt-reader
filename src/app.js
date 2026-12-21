@@ -5,73 +5,81 @@ const MAX_PAGE_WIDTH = 680;
 const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 40;
 
-const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek, smaller, larger] =
-  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek, smaller, larger, measure] =
+  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure'].map((id) => document.getElementById(id));
 
 let opened = false;
 let page = 0;
 let total = 1;
 let pageWidth = 0;
-let anchor = null; // 마지막으로 직접 넘긴 쪽의 첫 글자. 쪽이 다시 나뉘면 이 글자를 찾아간다.
+let anchor = { paragraph: 0, index: 0 }; // 마지막으로 직접 넘긴 쪽의 첫 글자. 쪽이 다시 나뉘면 이 글자를 찾아간다.
 
-function show(next) {
-  page = clampPage(next, total);
-  book.scrollLeft = page * (pageWidth + GAP);
-  seek.disabled = !opened;
-  seek.max = total;
-  seek.value = page + 1;
-  status.textContent = opened ? `${page + 1} / ${total}` : '';
-}
-
-function letterRange(paragraph, index) {
+// 책 전체는 보이지 않는 measure에 펼쳐 쪽을 나누는 데만 쓴다.
+// 전체를 화면에 두면 큰 책은 한 쪽 넘길 때마다 브라우저가 전부 다시 훑어 1초 가까이 걸린다.
+function pageOf({ paragraph, index }) {
+  const text = measure.children[paragraph].firstChild;
   const range = document.createRange();
-  range.setStart(paragraph.firstChild, index);
-  range.setEnd(paragraph.firstChild, index + 1);
-  return range;
-}
-
-function pageOf(range) {
-  const x = range.getBoundingClientRect().left - book.getBoundingClientRect().left + book.scrollLeft;
+  range.setStart(text, index);
+  range.setEnd(text, index + 1);
+  const x = range.getBoundingClientRect().left - measure.getBoundingClientRect().left;
   return Math.floor((x + 1) / (pageWidth + GAP));
 }
 
-function markAnchor() {
-  const paragraphs = book.children;
-  const onPage = (paragraph) => (i) => pageOf(letterRange(paragraph, i)) >= page;
-  const next = firstIndex(paragraphs.length, (i) => onPage(paragraphs[i])(0));
+function firstLetter(page) {
+  const paragraphs = measure.children;
+  const next = firstIndex(paragraphs.length, (paragraph) => pageOf({ paragraph, index: 0 }) >= page);
+  if (next === 0) return { paragraph: 0, index: 0 };
   // 앞 문단이 이 쪽까지 이어졌으면 그 문단의 중간이 첫 글자다.
-  const previous = paragraphs[next - 1];
-  const length = previous?.textContent.length ?? 0;
-  const index = previous ? firstIndex(length, onPage(previous)) : 0;
-  const found = index < length ? letterRange(previous, index) : paragraphs[next] && letterRange(paragraphs[next], 0);
-  anchor = found ?? null; // 빈 파일이면 글자가 없다.
+  const paragraph = next - 1;
+  const { length } = paragraphs[paragraph].textContent;
+  const index = firstIndex(length, (i) => pageOf({ paragraph, index: i }) >= page);
+  return index < length ? { paragraph, index } : { paragraph: next, index: 0 };
+}
+
+const createParagraph = (text) => {
+  const p = document.createElement('p');
+  p.textContent = text;
+  return p;
+};
+
+function show(next) {
+  page = clampPage(next, total);
+  const start = firstLetter(page);
+  const end = page + 1 < total ? firstLetter(page + 1) : { paragraph: measure.children.length, index: 0 };
+  const paragraphs = [];
+  for (let i = start.paragraph; i < measure.children.length && i <= end.paragraph; i++) {
+    const text = measure.children[i].textContent
+      .slice(i === start.paragraph ? start.index : 0, i === end.paragraph ? end.index : undefined);
+    if (text) paragraphs.push(createParagraph(text));
+  }
+  if (start.index > 0) paragraphs[0].className = 'continued';
+  book.replaceChildren(...paragraphs);
+  seek.disabled = false;
+  seek.max = total;
+  seek.value = page + 1;
+  status.textContent = `${page + 1} / ${total}`;
+  return start;
 }
 
 function relayout() {
   layout();
-  show(anchor ? pageOf(anchor) : 0);
+  if (opened) show(measure.children.length ? pageOf(anchor) : 0);
 }
 
 function goTo(next) {
-  if (!opened) return;
-  show(next);
-  markAnchor();
+  if (opened) anchor = show(next);
 }
 
 function layout() {
   const style = getComputedStyle(stage);
   const inner = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   pageWidth = Math.floor(Math.min(inner, MAX_PAGE_WIDTH));
-  book.style.setProperty('--page', `${pageWidth}px`);
-  total = pageCount(book.scrollWidth, pageWidth, GAP);
+  stage.style.setProperty('--page', `${pageWidth}px`);
+  total = pageCount(measure.scrollWidth, pageWidth, GAP);
 }
 
 function render(name, paragraphs) {
-  book.replaceChildren(...paragraphs.map((text) => {
-    const p = document.createElement('p');
-    p.textContent = text;
-    return p;
-  }));
+  measure.replaceChildren(...paragraphs.map(createParagraph));
   title.textContent = name;
   opened = true;
   layout();
@@ -150,7 +158,7 @@ if (!(fontSize >= FONT.min && fontSize <= FONT.max)) fontSize = FONT.initial;
 function setFontSize(size) {
   fontSize = Math.min(Math.max(size, FONT.min), FONT.max);
   localStorage.setItem('fontSize', fontSize);
-  book.style.setProperty('--font-size', `${fontSize}px`);
+  stage.style.setProperty('--font-size', `${fontSize}px`);
   smaller.disabled = fontSize === FONT.min;
   larger.disabled = fontSize === FONT.max;
   relayout();

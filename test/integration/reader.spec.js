@@ -51,33 +51,58 @@ test('마지막 페이지에 마지막 문단이 온전히 보인다', async ({ 
   expect(last[1]).toBeLessThanOrEqual(view[1] + 1);
 });
 
-// 문단 길이가 고르지 않으면 쪽 비율만으로는 읽던 곳을 찾을 수 없다.
-const unevenText = Array.from({ length: 300 }, (_, i) =>
-  i < 150 ? `짧은 문단 ${i}` : `${i}번째 긴 문단입니다. `.repeat(20)).join('\n');
+// 문단 길이가 고르지 않으면 쪽 비율만으로는 읽던 곳을 찾을 수 없다. 번호를 붙여 어느 부분이든 구별되게 한다.
+const unevenParagraphs = Array.from({ length: 300 }, (_, i) =>
+  i < 150 ? `짧은 문단 ${i}` : Array.from({ length: 20 }, (_, j) => `${i}-${j}번째 문장입니다.`).join(' '));
+const unevenText = unevenParagraphs.join('\n');
+const letters = (text) => text.replace(/\s/g, '');
+const pageText = async (page) => letters((await page.locator('#book p').allTextContents()).join(''));
 
-// 지금 쪽의 첫 글자를 기억해 두고, 나중에 그 글자가 화면에 있는지 확인한다.
-const markFirstLetter = (page) => page.evaluate(() => {
-  const { left, top } = document.querySelector('#book').getBoundingClientRect();
-  window.mark = document.caretRangeFromPoint(left + 1, top + 12);
-  window.mark.setEnd(window.mark.startContainer, window.mark.startOffset + 1);
+// 지금 쪽이 책 전체에서 차지하는 글자 범위
+const pageRange = async (page) => {
+  const text = await pageText(page);
+  const start = letters(unevenText).indexOf(text.slice(0, 40));
+  return [start, start + text.length];
+};
+const expectVisible = async (page, letter) => {
+  const [start, end] = await pageRange(page);
+  expect(start).toBeLessThanOrEqual(letter);
+  expect(end).toBeGreaterThan(letter);
+};
+
+test('모든 쪽을 이으면 빠지거나 겹치는 글자 없이 원문이 되고, 쪽마다 화면 안에 다 들어온다', async ({ page }) => {
+  await open(page, unevenText);
+  const n = await total(page);
+  let all = '';
+  for (let i = 1; i <= n; i++) {
+    all += await pageText(page);
+    const overflow = await page.evaluate(() => {
+      const last = document.querySelector('#book p:last-child').getBoundingClientRect();
+      return last.bottom - document.querySelector('#book').getBoundingClientRect().bottom;
+    });
+    expect(overflow).toBeLessThanOrEqual(1);
+    await page.keyboard.press('ArrowRight');
+  }
+  expect(all).toBe(letters(unevenText));
 });
-const markVisible = (page) => page.evaluate(() => {
-  const view = document.querySelector('#book').getBoundingClientRect();
-  const letter = window.mark.getBoundingClientRect();
-  return letter.left >= view.left - 1 && letter.right <= view.right + 1;
+
+test('큰 책도 빨리 넘어가도록 지금 쪽만 그린다', async ({ page }) => {
+  await open(page, unevenText);
+  await page.getByRole('slider').fill('5');
+  expect(await page.locator('#book p').count()).toBeLessThan(50);
 });
 
 test('화면 크기를 바꿨다 되돌려도 읽던 글자가 보인다', async ({ page }) => {
   await open(page, unevenText);
   const n = await total(page);
   await page.getByRole('slider').fill(String(Math.round(n / 2)));
-  await markFirstLetter(page);
+  const [letter] = await pageRange(page);
   const original = page.viewportSize();
   for (const size of [{ width: 390, height: 600 }, { width: 700, height: 390 }, original]) {
     const before = await status(page).textContent();
     await page.setViewportSize(size);
     await expect(status(page)).not.toHaveText(before);
-    expect(await markVisible(page)).toBe(true);
+    await expectVisible(page, letter);
   }
   await expect(status(page)).toHaveText(`${Math.round(n / 2)} / ${n}`);
 });
@@ -194,11 +219,11 @@ test('글자 크기를 바꿔도 읽던 글자가 보이고, 새로고침해도 
   await open(page, unevenText);
   const initial = await fontSize(page);
   await page.getByRole('slider').fill(String(Math.round((await total(page)) / 2)));
-  await markFirstLetter(page);
+  const [letter] = await pageRange(page);
   const larger = page.getByRole('button', { name: '글자 크게' });
   for (let i = 0; i < 3; i++) {
     await larger.click();
-    expect(await markVisible(page)).toBe(true);
+    await expectVisible(page, letter);
   }
   const changed = await fontSize(page);
   expect(changed).toBeGreaterThan(initial);
