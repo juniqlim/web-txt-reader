@@ -97,6 +97,7 @@ footer {
 #measure[hidden] { display: none; }
 #stage p { margin: 0 0 0.6em; text-indent: 1em; }
 #stage .continued { text-indent: 0; }
+#stage .guide { margin-top: 48px; } /* 책을 열기 전에는 위쪽 바가 늘 보인다. */
 #notice {
   position: fixed;
   inset: auto 24px calc(56px + env(safe-area-inset-bottom));

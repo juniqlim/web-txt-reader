@@ -47,3 +47,12 @@ test('다시 열면 바 없이 글부터 보인다', async ({ page }) => {
   await expect(page.locator('#book')).toContainText('0번째 문단');
   await expect(page.locator('header')).toBeHidden();
 });
+
+test('책을 열기 전 안내문은 위쪽 바에 가리지 않는다', async ({ browser }) => {
+  const page = await browser.newPage();
+  await page.goto('/');
+  const header = await page.locator('header').boundingBox();
+  const guide = await page.locator('#book p').boundingBox();
+  expect(guide.y).toBeGreaterThanOrEqual(header.y + header.height);
+  await page.close();
+});
