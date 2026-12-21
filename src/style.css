@@ -15,6 +15,9 @@ body {
   color: var(--text);
   font-family: "Apple SD Gothic Neo", system-ui, sans-serif;
 }
+/* iOS 26부터 홈 화면 앱은 위쪽을 흐리게 덮는데, 맨 위에 불투명한 고정 요소가 있으면 덮지 않는다.
+   배경색만 알리고 실제로는 칠하지 않아 글을 가리지 않는다. https://github.com/rexdotsh/ios-pwa-top-blur */
+#edge { position: fixed; inset: 0 0 auto; height: 12px; z-index: 2; pointer-events: none; background-color: var(--bg); -webkit-background-clip: text; background-clip: text; }
 header, footer { padding: 10px 20px; color: var(--muted); font-size: 14px; }
 header { display: flex; gap: 16px; align-items: center; padding-block: 2px; }
 header button, .open { min-width: 44px; min-height: 44px; }
