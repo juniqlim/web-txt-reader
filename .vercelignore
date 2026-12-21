@@ -1,0 +1,7 @@
+# 올릴 것만 적는다. git에서 제외한 로컬 파일이 CLI 배포에 섞이지 않게 한다.
+/*
+!/index.html
+!/manifest.json
+!/sw.js
+!/src
+!/icons
