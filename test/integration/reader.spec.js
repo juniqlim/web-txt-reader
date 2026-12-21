@@ -121,3 +121,23 @@ test('여는 중에 다른 파일을 열면 나중에 고른 파일이 남는다
   await expect(page.locator('#book p')).toHaveText('둘째');
   await expect(page.locator('#title')).toHaveText('b.txt');
 });
+
+const background = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+const DAY = 'rgb(250, 248, 243)';
+const NIGHT = 'rgb(28, 26, 23)';
+
+test('주간과 야간을 전환하고 새로고침해도 유지한다', async ({ page }) => {
+  expect(await background(page)).toBe(DAY);
+  await page.getByRole('button', { name: '야간' }).click();
+  expect(await background(page)).toBe(NIGHT);
+  await page.reload();
+  expect(await background(page)).toBe(NIGHT);
+  await page.getByRole('button', { name: '주간' }).click();
+  expect(await background(page)).toBe(DAY);
+});
+
+test('고른 적이 없으면 기기 설정을 따른다', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await background(page)).toBe(NIGHT);
+  await expect(page.getByRole('button', { name: '주간' })).toBeVisible();
+});

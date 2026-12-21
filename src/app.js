@@ -5,8 +5,8 @@ const MAX_PAGE_WIDTH = 680;
 const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 40;
 
-const [fileInput, title, stage, book, status, loading, loadingName] =
-  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, status, loading, loadingName, themeButton] =
+  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme'].map((id) => document.getElementById(id));
 
 let opened = false;
 let page = 0;
@@ -89,7 +89,7 @@ const keys = {
   End: () => total - 1,
 };
 addEventListener('keydown', (event) => {
-  if (!keys[event.key] || event.target === fileInput || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!keys[event.key] || event.target === fileInput || (event.key === ' ' && event.target === themeButton) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault();
   goTo(keys[event.key]());
 });
@@ -109,6 +109,19 @@ stage.addEventListener('touchend', ({ changedTouches }) => {
   const dy = changedTouches[0].clientY - touchStart.y;
   if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy)) goTo(dx < 0 ? page + 1 : page - 1);
 }, { passive: true });
+
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const isNight = () => (localStorage.getItem('theme') ?? (systemDark.matches ? 'dark' : 'light')) === 'dark';
+const labelTheme = () => { themeButton.textContent = isNight() ? '주간' : '야간'; };
+themeButton.addEventListener('click', (event) => {
+  const theme = isNight() ? 'light' : 'dark';
+  localStorage.setItem('theme', theme);
+  document.documentElement.style.colorScheme = theme;
+  labelTheme();
+  if (event.detail) themeButton.blur(); // 마우스로 누른 뒤에도 스페이스로 페이지를 넘길 수 있게 한다.
+});
+systemDark.addEventListener('change', labelTheme);
+labelTheme();
 
 new ResizeObserver(() => {
   layout();

@@ -5,12 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>TXT 리더</title>
   <link rel="icon" href="data:,">
+  <script>
+    // 첫 화면부터 고른 색으로 그려 야간에 하얗게 번쩍이지 않게 한다.
+    document.documentElement.style.colorScheme = localStorage.getItem('theme') ?? '';
+  </script>
   <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
   <header>
     <label class="open">파일 열기<input id="file" type="file" accept=".txt,text/plain"></label>
     <span id="title"></span>
+    <button id="theme" type="button"></button>
   </header>
   <main id="stage">
     <article id="book"><p>TXT 파일을 열거나 여기로 끌어다 놓으세요.</p></article>

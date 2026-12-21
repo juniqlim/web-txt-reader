@@ -1,8 +1,8 @@
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#faf8f3, #1b1b1a);
-  --text: light-dark(#2b2926, #cfccc4);
-  --muted: light-dark(#6f6a61, #96928a);
+  --bg: light-dark(#faf8f3, #1c1a17);
+  --text: light-dark(#2b2926, #b8b0a2);
+  --muted: light-dark(#6f6a61, #8f887c);
 }
 * { box-sizing: border-box; }
 body {
@@ -17,6 +17,7 @@ body {
 }
 header, footer { padding: 10px 20px; color: var(--muted); font-size: 14px; }
 header { display: flex; gap: 16px; align-items: center; }
+#theme { flex: none; margin-left: auto; padding: 6px 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
 #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 footer { min-height: 40px; text-align: center; font-variant-numeric: tabular-nums; }
 .open { flex: none; padding: 6px 0; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
