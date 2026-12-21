@@ -37,3 +37,26 @@ footer { min-height: 40px; text-align: center; font-variant-numeric: tabular-num
   overflow-wrap: anywhere;
 }
 #book p { margin: 0 0 0.6em; text-indent: 1em; }
+#loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+}
+#loading[hidden] { display: none; }
+/* 본문을 배치하는 동안에도 멈추지 않도록 transform으로만 움직인다. */
+#loading::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30%;
+  height: 3px;
+  background: var(--text);
+  animation: slide 1.2s ease-in-out infinite;
+}
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(334%); } }

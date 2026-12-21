@@ -73,3 +73,51 @@ test('파일을 화면에 끌어다 놓으면 열린다', async ({ page }) => {
   await expect(page.locator('#book p')).toHaveText('끌어온 파일');
   await expect(page.locator('#title')).toHaveText('drop.txt');
 });
+
+// 파일 읽기를 테스트가 release(이름)를 부를 때까지 붙잡아 느린 읽기(iCloud 내려받기 등)를 흉내 낸다.
+const holdReads = (page) => page.evaluate(() => {
+  const original = File.prototype.arrayBuffer;
+  const gates = {};
+  window.release = (name) => gates[name]();
+  File.prototype.arrayBuffer = async function () {
+    await new Promise((resolve) => { gates[this.name] = resolve; });
+    return original.call(this);
+  };
+});
+
+test('파일을 읽는 동안 진행 중임을 보여주고 끝나면 숨긴다', async ({ page }) => {
+  await holdReads(page);
+  await pick(page, '본문', 'slow.txt');
+  await expect(page.locator('#loading')).toBeVisible();
+  await expect(page.locator('#loading')).toContainText('slow.txt');
+  await page.waitForTimeout(100);
+  await page.evaluate(() => release('slow.txt'));
+  await expect(page.locator('#book p')).toHaveText('본문');
+  await expect(page.locator('#loading')).toBeHidden();
+});
+
+test('읽기에 실패하면 진행 표시를 숨기고 알린다', async ({ page }) => {
+  await page.evaluate(() => { File.prototype.arrayBuffer = () => Promise.reject(new Error('읽기 실패')); });
+  await pick(page, '본문');
+  await expect(status(page)).toContainText('읽지 못했어요');
+  await expect(page.locator('#loading')).toBeHidden();
+});
+
+test('여는 중에 다른 파일을 열면 나중에 고른 파일이 남는다', async ({ page }) => {
+  await holdReads(page);
+  await pick(page, '첫째', 'a.txt');
+  await expect(page.locator('#loading')).toContainText('a.txt');
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['둘째'], 'b.txt'));
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator('#loading')).toContainText('b.txt');
+  await page.waitForTimeout(100);
+  await page.evaluate(() => release('b.txt'));
+  await expect(page.locator('#book p')).toHaveText('둘째');
+  await page.evaluate(() => release('a.txt'));
+  await page.waitForTimeout(100);
+  await expect(page.locator('#book p')).toHaveText('둘째');
+  await expect(page.locator('#title')).toHaveText('b.txt');
+});

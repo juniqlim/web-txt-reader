@@ -5,8 +5,8 @@ const MAX_PAGE_WIDTH = 680;
 const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 40;
 
-const [fileInput, title, stage, book, status] =
-  ['file', 'title', 'stage', 'book', 'status'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, status, loading, loadingName] =
+  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name'].map((id) => document.getElementById(id));
 
 let opened = false;
 let page = 0;
@@ -34,31 +34,40 @@ function layout() {
   total = pageCount(book.scrollWidth, pageWidth, GAP);
 }
 
-async function openFile(file) {
-  const paragraphs = toParagraphs(decodeText(new Uint8Array(await file.arrayBuffer())));
+function render(name, paragraphs) {
   book.replaceChildren(...paragraphs.map((text) => {
     const p = document.createElement('p');
     p.textContent = text;
     return p;
   }));
-  title.textContent = file.name;
+  title.textContent = name;
   opened = true;
   layout();
   goTo(0);
 }
 
-async function tryOpen(file) {
+const nextPaint = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+
+let latest = 0; // 여는 중에 다른 파일을 열면 먼저 연 파일의 결과는 버린다.
+async function openFile(file) {
   if (!file) return;
+  const id = ++latest;
+  loadingName.textContent = file.name;
+  loading.hidden = false;
   try {
-    await openFile(file);
+    await nextPaint(); // 화면을 멈추는 작업 전에 진행 표시부터 그린다.
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (id === latest) render(file.name, toParagraphs(decodeText(bytes)));
   } catch (error) {
     console.error(error);
-    status.textContent = '파일을 읽지 못했어요. 다시 골라주세요.';
+    if (id === latest) status.textContent = '파일을 읽지 못했어요. 다시 골라주세요.';
+  } finally {
+    if (id === latest) loading.hidden = true;
   }
 }
 
-fileInput.addEventListener('change', async () => {
-  await tryOpen(fileInput.files[0]);
+fileInput.addEventListener('change', () => {
+  openFile(fileInput.files[0]);
   fileInput.value = ''; // 같은 파일을 다시 골라도 change가 발생하게 한다.
   fileInput.blur();
 });
@@ -67,7 +76,7 @@ fileInput.addEventListener('change', async () => {
 addEventListener('dragover', (event) => event.preventDefault());
 addEventListener('drop', (event) => {
   event.preventDefault();
-  tryOpen(event.dataTransfer.files[0]);
+  openFile(event.dataTransfer.files[0]);
 });
 
 const keys = {
