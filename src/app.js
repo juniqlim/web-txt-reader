@@ -203,7 +203,9 @@ stage.addEventListener('pointerup', (event) => {
   if (isTouch && Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy)) {
     goTo(dx < 0 ? page + 1 : page - 1);
   } else if (Math.hypot(dx, dy) < (isTouch ? SWIPE_MIN : 5) && event.timeStamp - time < LONG_PRESS && getSelection().isCollapsed) {
-    goTo(x < innerWidth / 3 ? page - 1 : page + 1);
+    // 한 손으로 들고 엄지로 아래만 눌러도 계속 읽도록 위쪽 1/3만 이전 쪽으로 쓴다.
+    const { top, height } = stage.getBoundingClientRect();
+    goTo(y < top + height / 3 ? page - 1 : page + 1);
   }
 });
 

@@ -30,9 +30,9 @@ test('키보드와 화면 클릭으로 페이지를 넘긴다', async ({ page })
   await page.keyboard.press('ArrowRight');
   await expect(status(page)).toHaveText(/^2 \//);
   const box = await page.locator('#stage').boundingBox();
-  await page.mouse.click(box.x + box.width * 0.9, box.y + 100);
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.9);
   await expect(status(page)).toHaveText(/^3 \//);
-  await page.mouse.click(box.x + box.width * 0.1, box.y + 100);
+  await page.mouse.click(box.x + box.width * 0.9, box.y + box.height * 0.1);
   await expect(status(page)).toHaveText(/^2 \//);
 });
 
