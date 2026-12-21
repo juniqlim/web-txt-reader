@@ -201,17 +201,18 @@ addEventListener('keydown', (event) => {
 });
 
 // 탭과 스와이프를 한곳에서 가른다. 손가락은 누르는 동안 조금씩 밀리므로 click에만 기대면 놓치는 탭이 생긴다.
-let press = null;
+const presses = new Map(); // 양손으로 누르면 겹칠 수 있어 손가락마다 따로 센다.
 stage.addEventListener('pointerdown', (event) => {
-  // 두 손가락 확대나, 글자 선택을 푸는 누름은 넘기지 않는다.
-  const usable = event.isPrimary && event.button === 0 && getSelection().isCollapsed;
-  press = usable ? { x: event.clientX, y: event.clientY, time: event.timeStamp } : null;
+  // 글자 선택을 푸는 누름은 넘기지 않는다.
+  if (event.button !== 0 || !getSelection().isCollapsed) return;
+  presses.set(event.pointerId, { x: event.clientX, y: event.clientY, time: event.timeStamp });
 });
-stage.addEventListener('pointercancel', () => { press = null; });
+stage.addEventListener('pointercancel', (event) => { presses.delete(event.pointerId); });
 stage.addEventListener('pointerup', (event) => {
-  if (!press || !event.isPrimary) return;
+  const press = presses.get(event.pointerId);
+  if (!press) return;
+  presses.delete(event.pointerId);
   const { x, y, time } = press;
-  press = null;
   const dx = event.clientX - x;
   const dy = event.clientY - y;
   const isTouch = event.pointerType !== 'mouse';

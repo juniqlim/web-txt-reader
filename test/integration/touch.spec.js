@@ -66,3 +66,30 @@ test('버튼은 손가락으로 누르기 충분히 크다', async ({ page }) =>
     expect(width).toBeGreaterThanOrEqual(40);
   }
 });
+
+test('양손으로 겹쳐 눌러도 확대되지 않고 누른 만큼 넘어간다', async ({ page, hasTouch }) => {
+  const result = await page.evaluate(() => {
+    const at = (id) => ({ x: innerWidth * (id === 1 ? 0.2 : 0.8), y: innerHeight * 0.6 });
+    const target = (id) => document.elementFromPoint(at(id).x, at(id).y);
+    const fire = (element, type, id) => element.dispatchEvent(new PointerEvent(type,
+      { clientX: at(id).x, clientY: at(id).y, pointerId: id, pointerType: 'touch', isPrimary: id === 1, button: 0, bubbles: true }));
+    const [first, second] = [target(1), target(2)];
+    fire(first, 'pointerdown', 1);
+    fire(second, 'pointerdown', 2);
+    fire(first, 'pointerup', 1);
+    const kept = second.isConnected; // 쪽이 바뀌어도 누르고 있는 요소가 남아야 손을 떼는 것을 안다.
+    fire(second, 'pointerup', 2);
+    return { kept, stage: getComputedStyle(document.querySelector('#stage')).touchAction };
+  });
+  expect(result.stage).toBe('none');
+  if (hasTouch) {
+    expect(result.kept).toBe(true);
+    await expect(status(page)).toHaveText(/^7 \//);
+  }
+});
+
+test('본문 밖을 연타해도 확대되지 않는다', async ({ page }) => {
+  for (const selector of ['html', 'body', 'header', 'footer', '#status', '#seek']) {
+    expect(await page.locator(selector).evaluate((element) => getComputedStyle(element).touchAction), selector).toBe('manipulation');
+  }
+});
