@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { status } from './helper.js';
 
 const bookText = (label) => Array.from({ length: 200 }, (_, i) => `${label} ${i}번째 문단입니다. `.repeat(8)).join('\n');
 const open = async (page, name, text) => {
@@ -7,7 +8,6 @@ const open = async (page, name, text) => {
   await expect(page.locator('#loading')).toBeHidden();
 };
 const goTo = (page, number) => page.getByRole('slider').fill(String(number));
-const status = (page) => page.locator('#status');
 
 test('다시 열면 마지막 책이 읽던 쪽에서 열린다', async ({ page }) => {
   await page.goto('/');
@@ -16,7 +16,7 @@ test('다시 열면 마지막 책이 읽던 쪽에서 열린다', async ({ page 
   const text = await page.locator('#book').textContent();
   await page.reload();
   await expect(page.locator('#title')).toHaveText('a.txt');
-  await expect(status(page)).toHaveText(/^7 \//);
+  await expect.poll(() => status(page)).toMatch(/^7 \//);
   expect(await page.locator('#book').textContent()).toBe(text);
 });
 
@@ -25,13 +25,13 @@ test('책마다 읽던 쪽을 따로 기억한다', async ({ page }) => {
   await open(page, 'a.txt', bookText('가'));
   await goTo(page, 7);
   await open(page, 'b.txt', bookText('나'));
-  await expect(status(page)).toHaveText(/^1 \//);
+  await expect.poll(() => status(page)).toMatch(/^1 \//);
   await goTo(page, 3);
   await open(page, 'a.txt', bookText('가'));
-  await expect(status(page)).toHaveText(/^7 \//);
+  await expect.poll(() => status(page)).toMatch(/^7 \//);
   await page.reload();
   await expect(page.locator('#title')).toHaveText('a.txt');
-  await expect(status(page)).toHaveText(/^7 \//);
+  await expect.poll(() => status(page)).toMatch(/^7 \//);
 });
 
 test('이름이 같아도 내용 크기가 다르면 다른 책으로 본다', async ({ page }) => {
@@ -39,7 +39,7 @@ test('이름이 같아도 내용 크기가 다르면 다른 책으로 본다', a
   await open(page, 'a.txt', bookText('가'));
   await goTo(page, 7);
   await open(page, 'a.txt', '짧은 다른 책');
-  await expect(status(page)).toHaveText('1 / 1');
+  await expect.poll(() => status(page)).toBe('1 / 1');
 });
 
 test('저장할 수 없는 브라우저에서도 책은 읽을 수 있다', async ({ page }) => {
@@ -47,7 +47,7 @@ test('저장할 수 없는 브라우저에서도 책은 읽을 수 있다', asyn
   await page.goto('/');
   await open(page, 'a.txt', bookText('가'));
   await goTo(page, 2);
-  await expect(status(page)).toHaveText(/^2 \//);
+  await expect.poll(() => status(page)).toMatch(/^2 \//);
 });
 
 test('저장한 책을 다 읽어오기 전에도 읽던 쪽이 바로 보인다', async ({ page }) => {
@@ -59,7 +59,7 @@ test('저장한 책을 다 읽어오기 전에도 읽던 쪽이 바로 보인다
   await open(page, 'a.txt', bookText('<b>가</b>'));
   await page.getByRole('button', { name: '글자 크게' }).click();
   await goTo(page, 7);
-  const seen = () => page.evaluate(() => ['title', 'status', 'book'].map((id) => document.getElementById(id).textContent)
+  const seen = () => page.evaluate(() => ['title', 'jump', 'total', 'book'].map((id) => document.getElementById(id).value ?? document.getElementById(id).textContent)
     .concat(getComputedStyle(document.getElementById('book')).fontSize, document.getElementById('book').offsetWidth));
   const before = await seen();
   await page.evaluate(() => sessionStorage.setItem('hold', '1'));
@@ -125,7 +125,7 @@ test('떠나려다 취소해도 계속 읽을 수 있다', async ({ page }) => {
   await page.evaluate(() => { dispatchEvent(new Event('beforeunload')); });
   await expect(page.locator('#measure')).toHaveJSProperty('hidden', true);
   await expect(page.locator('#measure')).toHaveJSProperty('hidden', false);
-  await expect(status(page)).toHaveText(/^7 \//);
+  await expect.poll(() => status(page)).toMatch(/^7 \//);
   await page.keyboard.press('ArrowRight');
-  await expect(status(page)).toHaveText(/^8 \//);
+  await expect.poll(() => status(page)).toMatch(/^8 \//);
 });

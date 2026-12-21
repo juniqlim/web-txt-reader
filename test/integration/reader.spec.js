@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { status } from './helper.js';
 
 const longText = Array.from({ length: 300 }, (_, i) => `${i + 1}번째 문단입니다. `.repeat(8)).join('\n');
 const pick = (page, buffer, name = 'CH01.TXT') =>
@@ -7,8 +8,7 @@ const open = async (page, buffer) => {
   await pick(page, buffer);
   await expect(page.locator('#title')).toHaveText('CH01.TXT');
 };
-const status = (page) => page.locator('#status');
-const total = async (page) => Number((await status(page).textContent()).split('/')[1]);
+const total = async (page) => Number((await status(page)).split('/')[1]);
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -26,21 +26,21 @@ test('파일 내용의 HTML은 실행하지 않고 글자로 보여준다', asyn
 
 test('키보드와 화면 클릭으로 페이지를 넘긴다', async ({ page }) => {
   await open(page, longText);
-  await expect(status(page)).toHaveText(/^1 \/ \d+$/);
+  await expect.poll(() => status(page)).toMatch(/^1 \/ \d+$/);
   await page.keyboard.press('ArrowRight');
-  await expect(status(page)).toHaveText(/^2 \//);
+  await expect.poll(() => status(page)).toMatch(/^2 \//);
   const box = await page.locator('#stage').boundingBox();
   await page.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.9);
-  await expect(status(page)).toHaveText(/^3 \//);
+  await expect.poll(() => status(page)).toMatch(/^3 \//);
   await page.mouse.click(box.x + box.width * 0.9, box.y + box.height * 0.1);
-  await expect(status(page)).toHaveText(/^2 \//);
+  await expect.poll(() => status(page)).toMatch(/^2 \//);
 });
 
 test('마지막 페이지에 마지막 문단이 온전히 보인다', async ({ page }) => {
   await open(page, longText);
   await page.keyboard.press('End');
   const n = await total(page);
-  await expect(status(page)).toHaveText(`${n} / ${n}`);
+  await expect.poll(() => status(page)).toBe(`${n} / ${n}`);
   const { last, view } = await page.evaluate(() => {
     const rects = document.querySelector('#book p:last-child').getClientRects();
     const r = rects[rects.length - 1];
@@ -99,12 +99,12 @@ test('화면 크기를 바꿨다 되돌려도 읽던 글자가 보인다', async
   const [letter] = await pageRange(page);
   const original = page.viewportSize();
   for (const size of [{ width: 390, height: 600 }, { width: 700, height: 390 }, original]) {
-    const before = await status(page).textContent();
+    const before = await status(page);
     await page.setViewportSize(size);
-    await expect(status(page)).not.toHaveText(before);
+    await expect.poll(() => status(page)).not.toBe(before);
     await expectVisible(page, letter);
   }
-  await expect(status(page)).toHaveText(`${Math.round(n / 2)} / ${n}`);
+  await expect.poll(() => status(page)).toBe(`${Math.round(n / 2)} / ${n}`);
 });
 
 test('파일을 화면에 끌어다 놓으면 열린다', async ({ page }) => {
@@ -198,13 +198,13 @@ test('이동 바로 원하는 페이지로 바로 간다', async ({ page }) => {
   await page.mouse.move(box.x + 9, y);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, y, { steps: 5 });
-  const middle = Number((await status(page).textContent()).split('/')[0]);
+  const middle = Number((await status(page)).split('/')[0]);
   expect(Math.abs(middle - n / 2)).toBeLessThan(n * 0.1);
   await page.mouse.move(box.x + box.width - 1, y, { steps: 5 });
   await page.mouse.up();
-  await expect(status(page)).toHaveText(`${n} / ${n}`);
+  await expect.poll(() => status(page)).toBe(`${n} / ${n}`);
   await page.keyboard.press('ArrowLeft');
-  await expect(status(page)).toHaveText(`${n - 1} / ${n}`);
+  await expect.poll(() => status(page)).toBe(`${n - 1} / ${n}`);
   await expect(seek).toHaveValue(String(n - 1));
 });
 

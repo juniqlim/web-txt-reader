@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-
-const status = (page) => page.locator('#status');
+import { status } from './helper.js';
 
 // 누른 곳(화면 폭과 높이의 비율)에서 (dx, dy)만큼 움직이고 ms 뒤에 손을 뗀다.
 const touch = (page, [fromX, fromY], { dx = 0, dy = 0, ms = 0, end = 'pointerup' } = {}) => page.evaluate(async ({ fromX, fromY, dx, dy, ms, end }) => {
@@ -24,38 +23,38 @@ test.beforeEach(async ({ page }) => {
 test('위쪽 1/3은 이전 쪽, 나머지는 다음 쪽이다', async ({ page }) => {
   for (const x of [0.1, 0.5, 0.9]) {
     await touch(page, [x, 0.25]);
-    await expect(status(page)).toHaveText(/^4 \//);
+    await expect.poll(() => status(page)).toMatch(/^4 \//);
     await touch(page, [x, 0.5]);
-    await expect(status(page)).toHaveText(/^5 \//);
+    await expect.poll(() => status(page)).toMatch(/^5 \//);
   }
 });
 
 test('손가락이 조금 밀려도 탭으로 넘어간다', async ({ page }) => {
   await touch(page, [0.1, 0.8], { dx: 14, dy: 12 });
-  await expect(status(page)).toHaveText(/^6 \//);
+  await expect.poll(() => status(page)).toMatch(/^6 \//);
   await touch(page, [0.9, 0.2], { dx: -14, dy: 12 });
-  await expect(status(page)).toHaveText(/^5 \//);
+  await expect.poll(() => status(page)).toMatch(/^5 \//);
 });
 
 test('어디서 시작하든 민 방향으로 넘어간다', async ({ page }) => {
   await touch(page, [0.2, 0.2], { dx: -60, dy: 40 });
-  await expect(status(page)).toHaveText(/^6 \//);
+  await expect.poll(() => status(page)).toMatch(/^6 \//);
   await touch(page, [0.7, 0.8], { dx: 60, dy: 40 });
-  await expect(status(page)).toHaveText(/^5 \//);
+  await expect.poll(() => status(page)).toMatch(/^5 \//);
 });
 
 test('위아래로 밀거나, 길게 누르거나, 취소된 터치로는 넘어가지 않는다', async ({ page }) => {
   await touch(page, [0.5, 0.8], { dx: 10, dy: 90 });
   await touch(page, [0.5, 0.8], { ms: 700 });
   await touch(page, [0.5, 0.8], { end: 'pointercancel' });
-  await expect(status(page)).toHaveText(/^5 \//);
+  await expect.poll(() => status(page)).toMatch(/^5 \//);
 });
 
 test('실제로 빠르게 여러 번 눌러도 누른 만큼만 넘어간다', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, '터치 기기에서만 확인한다.');
   const { width, height } = page.viewportSize();
   for (let i = 0; i < 4; i++) await page.touchscreen.tap(width * 0.8, height / 2);
-  await expect(status(page)).toHaveText(/^9 \//);
+  await expect.poll(() => status(page)).toMatch(/^9 \//);
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('#book')).webkitUserSelect)).toBe('none');
 });
 
@@ -84,7 +83,7 @@ test('양손으로 겹쳐 눌러도 확대되지 않고 누른 만큼 넘어간�
   expect(result.stage).toBe('none');
   if (hasTouch) {
     expect(result.kept).toBe(true);
-    await expect(status(page)).toHaveText(/^7 \//);
+    await expect.poll(() => status(page)).toMatch(/^7 \//);
   }
 });
 

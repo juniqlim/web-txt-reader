@@ -35,13 +35,12 @@ footer { display: flex; justify-content: center; align-items: center; gap: 12px;
 #seek::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--muted); }
 #seek::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 35%, transparent); }
 #seek::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--muted); }
-#seek:disabled { display: none; }
-#status, #jump { flex: none; min-width: 72px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: right; }
-#status { position: relative; cursor: pointer; }
-#status:empty { visibility: hidden; }
-#status::before { content: ""; position: absolute; inset: -8px; } /* 바는 얇게 두고 누를 자리만 넓힌다. */
-#jump { width: 96px; height: 24px; font-size: 16px; border-radius: 0; } /* 16px보다 작으면 아이폰 사파리가 화면을 확대한다. */
-#status[hidden], #jump[hidden] { display: none; }
+footer[hidden] { visibility: hidden; } /* 책을 열어도 본문 크기가 바뀌지 않게 자리는 남긴다. */
+#status { flex: none; display: flex; align-items: center; min-width: 72px; justify-content: flex-end; }
+/* 바는 얇게 두고 누를 자리만 넓힌다. 글자가 16px보다 작으면 아이폰 사파리가 화면을 확대한다. */
+#jump { box-sizing: content-box; width: 3ch; margin: -8px 0 -4px; padding: 8px 6px 4px 20px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
+#jump:focus { outline: none; color: var(--text); }
+#total { font-size: 16px; }
 .open { flex: none; display: flex; align-items: center; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .open input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .open:focus-within { outline: 2px solid currentColor; outline-offset: 4px; }

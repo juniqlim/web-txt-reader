@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { status } from './helper.js';
 
 const fixture = (name) => new URL(`../fixtures/${name}`, import.meta.url).pathname;
 const pick = (page, file) => page.locator('#file').setInputFiles(file);
@@ -34,7 +35,7 @@ test('글자가 없는 스캔 PDF는 이유를 알리고 보던 책을 그대로
   await expect(page.locator('#notice')).toContainText('글자가 들어 있지 않아요');
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#book')).toHaveText('보던 책');
-  await expect(page.locator('#status')).toHaveText('1 / 1');
+  await expect.poll(() => status(page)).toBe('1 / 1');
   await page.locator('#notice').click();
   await expect(page.locator('#notice')).toBeHidden();
 });
