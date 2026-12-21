@@ -161,3 +161,8 @@ test('이동 바로 원하는 페이지로 바로 간다', async ({ page }) => {
   await expect(status(page)).toHaveText(`${n - 1} / ${n}`);
   await expect(seek).toHaveValue(String(n - 1));
 });
+
+test('이동 바와 쪽 번호는 얇은 한 줄만 차지한다', async ({ page }) => {
+  await open(page, longText);
+  expect((await page.locator('footer').boundingBox()).height).toBeLessThanOrEqual(32);
+});

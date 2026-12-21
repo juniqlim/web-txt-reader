@@ -19,19 +19,19 @@ header, footer { padding: 10px 20px; color: var(--muted); font-size: 14px; }
 header { display: flex; gap: 16px; align-items: center; }
 #theme { flex: none; margin-left: auto; padding: 6px 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
 #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-footer { text-align: center; font-variant-numeric: tabular-nums; }
-#seek { display: block; width: 100%; max-width: 680px; height: 32px; margin: 0 auto; appearance: none; background: none; cursor: pointer; }
+footer { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; max-width: 728px; min-height: 28px; margin: 0 auto; padding: 0 24px 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+#seek { flex: 1; min-width: 0; height: 24px; margin: 0; appearance: none; background: none; cursor: pointer; }
 /* 기본 손잡이는 야간에도 흰색이라 눈부셔서 직접 그린다. */
 #seek::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 35%, transparent); }
-#seek::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; background: var(--muted); }
+#seek::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--muted); }
 #seek::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 35%, transparent); }
-#seek::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--muted); }
-#seek:disabled { visibility: hidden; }
-#status { min-height: 20px; }
+#seek::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--muted); }
+#seek:disabled { display: none; }
+#status { min-width: 6em; text-align: right; }
 .open { flex: none; padding: 6px 0; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .open input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .open:focus-within { outline: 2px solid currentColor; outline-offset: 4px; }
-#stage { min-width: 0; padding: 12px 24px; touch-action: pan-y pinch-zoom; }
+#stage { min-width: 0; padding: 12px 24px 4px; touch-action: pan-y pinch-zoom; }
 /* 폭(--page)은 app.js가 정수 px로 넣는다. 소수 폭이면 페이지가 쌓일수록 어긋난다. */
 #book {
   width: var(--page, 100%);
