@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { status } from './helper.js';
+import { showBars, status } from './helper.js';
 
 const longText = Array.from({ length: 300 }, (_, i) => `${i + 1}번째 문단입니다. `.repeat(8)).join('\n');
 const pick = (page, buffer, name = 'CH01.TXT') =>
@@ -88,6 +88,7 @@ test('모든 쪽을 이으면 빠지거나 겹치는 글자 없이 원문이 되
 
 test('큰 책도 빨리 넘어가도록 지금 쪽만 그린다', async ({ page }) => {
   await open(page, unevenText);
+  await showBars(page);
   await page.getByRole('slider').fill('5');
   expect(await page.locator('#book p').count()).toBeLessThan(50);
 });
@@ -95,6 +96,7 @@ test('큰 책도 빨리 넘어가도록 지금 쪽만 그린다', async ({ page 
 test('화면 크기를 바꿨다 되돌려도 읽던 글자가 보인다', async ({ page }) => {
   await open(page, unevenText);
   const n = await total(page);
+  await showBars(page);
   await page.getByRole('slider').fill(String(Math.round(n / 2)));
   const [letter] = await pageRange(page);
   const original = page.viewportSize();
@@ -174,6 +176,7 @@ const NIGHT = 'rgb(28, 26, 23)';
 
 test('주간과 야간을 전환하고 새로고침해도 유지한다', async ({ page }) => {
   expect(await background(page)).toBe(DAY);
+  await showBars(page);
   await page.getByRole('button', { name: '야간' }).click();
   expect(await background(page)).toBe(NIGHT);
   await page.reload();
@@ -193,6 +196,7 @@ test('이동 바로 원하는 페이지로 바로 간다', async ({ page }) => {
   await expect(seek).toBeHidden();
   await open(page, longText);
   const n = await total(page);
+  await showBars(page);
   const box = await seek.boundingBox();
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + 9, y);
@@ -210,6 +214,7 @@ test('이동 바로 원하는 페이지로 바로 간다', async ({ page }) => {
 
 test('이동 바와 쪽 번호는 얇은 한 줄만 차지한다', async ({ page }) => {
   await open(page, longText);
+  await showBars(page);
   expect((await page.locator('footer').boundingBox()).height).toBeLessThanOrEqual(32);
 });
 
@@ -218,6 +223,7 @@ const fontSize = (page) => page.locator('#book').evaluate((book) => parseFloat(g
 test('글자 크기를 바꿔도 읽던 글자가 보이고, 새로고침해도 크기를 유지한다', async ({ page }) => {
   await open(page, unevenText);
   const initial = await fontSize(page);
+  await showBars(page);
   await page.getByRole('slider').fill(String(Math.round((await total(page)) / 2)));
   const [letter] = await pageRange(page);
   const larger = page.getByRole('button', { name: '글자 크게' });
@@ -229,12 +235,14 @@ test('글자 크기를 바꿔도 읽던 글자가 보이고, 새로고침해도 
   expect(changed).toBeGreaterThan(initial);
   await page.reload();
   expect(await fontSize(page)).toBe(changed);
+  await showBars(page);
   await page.getByRole('button', { name: '글자 작게' }).click();
   expect(await fontSize(page)).toBeLessThan(changed);
 });
 
 test('글자 크기는 최소와 최대에서 멈춘다', async ({ page }) => {
   for (const [name, limit] of [['글자 크게', 35], ['글자 작게', 13]]) {
+    await showBars(page);
     const button = page.getByRole('button', { name });
     for (let i = 0; i < 20 && await button.isEnabled(); i++) await button.click();
     await expect(button).toBeDisabled();

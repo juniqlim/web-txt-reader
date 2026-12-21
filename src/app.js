@@ -8,8 +8,8 @@ const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 30; // 이보다 적게 움직이면 탭으로 본다.
 const LONG_PRESS = 500;
 
-const [fileInput, title, stage, book, totalLabel, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump, footer] =
-  ['file', 'title', 'stage', 'book', 'total', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump', 'footer'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, totalLabel, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump, header, footer] =
+  ['file', 'title', 'stage', 'book', 'total', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump', 'header', 'footer'].map((id) => document.getElementById(id));
 
 let current = null; // 열려 있는 책 { name, bytes }
 let page = 0;
@@ -57,7 +57,6 @@ function show(next) {
   }
   if (start.index > 0) paragraphs[0].className = 'continued';
   book.replaceChildren(...paragraphs);
-  footer.hidden = false;
   seek.max = total;
   seek.value = page + 1;
   if (document.activeElement !== jump) jump.value = page + 1;
@@ -82,6 +81,11 @@ function relayout() {
   if (measure.hidden) return; // 떠나는 중
   layout();
   if (current) show(measure.children.length ? pageOf(anchor) : 0);
+}
+
+function toggleBars(visible = header.hidden) {
+  if (!current && !header.hidden) return; // 책이 없으면 파일 열기가 보여야 한다.
+  header.hidden = footer.hidden = !visible;
 }
 
 function goTo(next) {
@@ -124,6 +128,7 @@ async function openBook(name, readBytes, alreadyShown = false) {
     }) };
     if (id !== latest) return null;
     render(book);
+    if (!alreadyShown) toggleBars(false);
     return book;
   } catch (error) {
     console.error(error);
@@ -196,6 +201,7 @@ const keys = {
   End: () => total - 1,
 };
 addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && event.target !== jump) return toggleBars();
   if (!keys[event.key] || event.target === fileInput || event.target === jump || (event.key === ' ' && event.target.matches('button')) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault();
   goTo(keys[event.key]());
@@ -222,8 +228,10 @@ stage.addEventListener('pointerup', (event) => {
     goTo(dx < 0 ? page + 1 : page - 1);
   } else if (Math.hypot(dx, dy) < (isTouch ? SWIPE_MIN : 5) && event.timeStamp - time < LONG_PRESS && getSelection().isCollapsed) {
     // 한 손으로 들고 엄지로 아래만 눌러도 계속 읽도록 위쪽 1/3만 이전 쪽으로 쓴다.
-    const { top, height } = stage.getBoundingClientRect();
-    goTo(y < top + height / 3 ? page - 1 : page + 1);
+    const { left, top, width, height } = stage.getBoundingClientRect();
+    const isMiddle = (offset, size) => offset >= size / 3 && offset < size * 2 / 3;
+    if (isMiddle(x - left, width) && isMiddle(y - top, height)) toggleBars();
+    else goTo(y < top + height / 3 ? page - 1 : page + 1);
   }
 });
 
@@ -260,7 +268,7 @@ larger.addEventListener('click', () => setFontSize(fontSize + FONT.step));
 setFontSize(fontSize);
 
 // 마우스로 버튼을 누른 뒤에도 스페이스로 페이지를 넘길 수 있게 한다.
-document.querySelector('header').addEventListener('click', (event) => {
+header.addEventListener('click', (event) => {
   if (event.detail && event.target.matches('button')) event.target.blur();
 });
 

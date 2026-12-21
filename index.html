@@ -18,7 +18,7 @@
 </head>
 <body>
   <div id="edge" aria-hidden="true"></div>
-  <header>
+  <header id="header">
     <label class="open">파일 열기<input id="file" type="file" accept=".txt,text/plain,.pdf,application/pdf"></label>
     <span id="title"></span>
     <div id="font">
@@ -28,7 +28,7 @@
     <button id="theme" type="button"></button>
   </header>
   <main id="stage">
-    <article id="book"><p>TXT나 PDF 파일을 열거나 여기로 끌어다 놓으세요.</p></article>
+    <article id="book"><p>TXT나 PDF 파일을 열거나 여기로 끌어다 놓으세요. 읽다가 화면 가운데를 누르면 메뉴가 나오고, 다시 누르면 들어가요.</p></article>
     <div id="measure" aria-hidden="true"></div>
   </main>
   <div id="loading" role="status" hidden><span id="loading-name"></span> 여는 중…</div>
@@ -49,7 +49,7 @@
         $('jump').value = saved.page;
         $('total').textContent = `/ ${saved.total}`;
         Object.assign($('seek'), { max: saved.total, value: saved.page });
-        $('footer').hidden = false;
+        $('header').hidden = true;
       }
     }
   </script>

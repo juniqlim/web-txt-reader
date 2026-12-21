@@ -9,7 +9,8 @@ body {
   margin: 0;
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  position: relative;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--bg);
   color: var(--text);
@@ -18,8 +19,25 @@ body {
 /* iOS 26부터 홈 화면 앱은 위쪽을 흐리게 덮는데, 맨 위에 불투명한 고정 요소가 있으면 덮지 않는다.
    배경색만 알리고 실제로는 칠하지 않아 글을 가리지 않는다. https://github.com/rexdotsh/ios-pwa-top-blur */
 #edge { position: fixed; inset: 0 0 auto; height: 12px; z-index: 2; pointer-events: none; background-color: var(--bg); -webkit-background-clip: text; background-clip: text; }
-header, footer { padding: 10px 20px; color: var(--muted); font-size: 14px; }
-header { display: flex; gap: 16px; align-items: center; padding-block: 2px; }
+/* 바는 글 위에 겹쳐서, 켜고 꺼도 쪽이 다시 나뉘지 않는다. */
+header, footer {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+  color: var(--muted);
+  --line: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+header[hidden], footer[hidden] { display: none; }
+header {
+  top: 0;
+  gap: 16px;
+  padding: calc(2px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 2px calc(20px + env(safe-area-inset-left));
+  border-bottom: var(--line);
+  font-size: 14px;
+}
 header button, .open { min-width: 44px; min-height: 44px; }
 header button { flex: none; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
 header button:disabled { opacity: 0.35; cursor: default; }
@@ -28,24 +46,31 @@ header button:disabled { opacity: 0.35; cursor: default; }
 #font #smaller { font-size: 13px; }
 #font #larger { font-size: 20px; }
 #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-footer { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; max-width: 728px; min-height: 28px; margin: 0 auto; padding: 0 24px 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+footer {
+  --side: max(24px + env(safe-area-inset-left), (100% - 680px) / 2);
+  bottom: 0;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 var(--side) env(safe-area-inset-bottom);
+  border-top: var(--line);
+  font-size: 16px;
+}
 #seek { flex: 1; min-width: 0; height: 24px; margin: 0; appearance: none; background: none; cursor: pointer; }
 /* 기본 손잡이는 야간에도 흰색이라 눈부셔서 직접 그린다. */
 #seek::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 35%, transparent); }
 #seek::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--muted); }
 #seek::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 35%, transparent); }
 #seek::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--muted); }
-footer[hidden] { visibility: hidden; } /* 책을 열어도 본문 크기가 바뀌지 않게 자리는 남긴다. */
 #status { flex: none; display: flex; align-items: center; min-width: 72px; justify-content: flex-end; }
 /* 바는 얇게 두고 누를 자리만 넓힌다. 글자가 16px보다 작으면 아이폰 사파리가 화면을 확대한다. */
-#jump { box-sizing: content-box; width: 3ch; margin: -8px 0 -4px; padding: 8px 6px 4px 20px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
+#jump { box-sizing: content-box; width: 3ch; padding: 6px 6px 6px 20px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
 #jump:focus { outline: none; color: var(--text); }
-#total { font-size: 16px; }
+#total { font-variant-numeric: tabular-nums; }
 .open { flex: none; display: flex; align-items: center; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .open input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .open:focus-within { outline: 2px solid currentColor; outline-offset: 4px; }
 /* 양손으로 번갈아 빠르게 누르면 두 손가락 확대로 읽히므로 본문에서는 확대를 끈다. 크게 보기는 글자 크기로 한다. */
-#stage { position: relative; min-width: 0; padding: 12px 24px 4px; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: relative; min-width: 0; padding: 12px 24px; touch-action: none; -webkit-tap-highlight-color: transparent; }
 /* 폭(--page)은 app.js가 정수 px로 넣는다. 소수 폭이면 페이지가 쌓일수록 어긋난다. */
 #book, #measure {
   width: var(--page, 100%);
@@ -58,7 +83,7 @@ footer[hidden] { visibility: hidden; } /* 책을 열어도 본문 크기가 바�
 #book { margin: 0 auto; }
 /* 책 전체를 쪽 폭의 단으로 나눠 어느 글자가 몇 쪽인지 재는 곳. 자리를 차지하거나 그려지지 않는다. */
 #measure {
-  height: calc(100% - 16px); /* #stage의 위아래 여백 */
+  height: calc(100% - 24px); /* #stage의 위아래 여백 */
   position: absolute;
   top: 12px;
   left: 0;
@@ -73,7 +98,7 @@ footer[hidden] { visibility: hidden; } /* 책을 열어도 본문 크기가 바�
 #stage .continued { text-indent: 0; }
 #notice {
   position: fixed;
-  inset: auto 24px calc(48px + env(safe-area-inset-bottom));
+  inset: auto 24px calc(56px + env(safe-area-inset-bottom));
   z-index: 1;
   max-width: 480px;
   margin: 0 auto;

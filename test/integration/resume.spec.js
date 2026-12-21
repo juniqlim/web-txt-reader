@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { status } from './helper.js';
+import { showBars, status } from './helper.js';
 
 const bookText = (label) => Array.from({ length: 200 }, (_, i) => `${label} ${i}번째 문단입니다. `.repeat(8)).join('\n');
 const open = async (page, name, text) => {
@@ -7,7 +7,10 @@ const open = async (page, name, text) => {
   await expect(page.locator('#title')).toHaveText(name);
   await expect(page.locator('#loading')).toBeHidden();
 };
-const goTo = (page, number) => page.getByRole('slider').fill(String(number));
+const goTo = async (page, number) => {
+  await showBars(page);
+  await page.getByRole('slider').fill(String(number));
+};
 
 test('다시 열면 마지막 책이 읽던 쪽에서 열린다', async ({ page }) => {
   await page.goto('/');
@@ -57,6 +60,7 @@ test('저장한 책을 다 읽어오기 전에도 읽던 쪽이 바로 보인다
   });
   await page.goto('/');
   await open(page, 'a.txt', bookText('<b>가</b>'));
+  await showBars(page);
   await page.getByRole('button', { name: '글자 크게' }).click();
   await goTo(page, 7);
   const seen = () => page.evaluate(() => ['title', 'jump', 'total', 'book'].map((id) => document.getElementById(id).value ?? document.getElementById(id).textContent)
@@ -66,7 +70,7 @@ test('저장한 책을 다 읽어오기 전에도 읽던 쪽이 바로 보인다
   await page.reload();
   expect(await seen()).toEqual(before);
   await expect(page.locator('#loading')).toBeHidden();
-  await expect(page.getByRole('slider')).toHaveValue('7');
+  await expect(page.locator('#seek')).toHaveValue('7');
   expect(await page.locator('#book b').count()).toBe(0);
 });
 

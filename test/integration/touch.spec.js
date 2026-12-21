@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { status } from './helper.js';
+import { showBars, status } from './helper.js';
 
 // 누른 곳(화면 폭과 높이의 비율)에서 (dx, dy)만큼 움직이고 ms 뒤에 손을 뗀다.
 const touch = (page, [fromX, fromY], { dx = 0, dy = 0, ms = 0, end = 'pointerup' } = {}) => page.evaluate(async ({ fromX, fromY, dx, dy, ms, end }) => {
@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
   const text = Array.from({ length: 200 }, (_, i) => `${i}번째 문단입니다. `.repeat(8)).join('\n');
   await page.locator('#file').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
   await expect(page.locator('#title')).toHaveText('a.txt');
+  await showBars(page);
   await page.getByRole('slider').fill('5');
 });
 
@@ -24,7 +25,7 @@ test('위쪽 1/3은 이전 쪽, 나머지는 다음 쪽이다', async ({ page })
   for (const x of [0.1, 0.5, 0.9]) {
     await touch(page, [x, 0.25]);
     await expect.poll(() => status(page)).toMatch(/^4 \//);
-    await touch(page, [x, 0.5]);
+    await touch(page, [x, 0.75]);
     await expect.poll(() => status(page)).toMatch(/^5 \//);
   }
 });

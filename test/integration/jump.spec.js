@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { status } from './helper.js';
+import { showBars, status } from './helper.js';
 
 const jump = (page) => page.getByLabel('이동할 쪽 번호');
 
@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
   const text = Array.from({ length: 200 }, (_, i) => `${i}번째 문단입니다. `.repeat(8)).join('\n');
   await page.locator('#file').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
   await expect.poll(() => status(page)).toMatch(/^1 \//);
+  await showBars(page);
 });
 
 test('쪽 번호를 누르고 숫자를 넣으면 그 쪽으로 간다', async ({ page }) => {
@@ -70,7 +71,7 @@ test('입력하는 동안 화면이 다시 나뉘어도 입력한 숫자가 지�
   await page.keyboard.type('1');
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width, height: height - 100 });
-  await expect.poll(async () => (await page.locator('#stage').boundingBox()).height).toBeLessThan(height - 100);
+  await expect.poll(async () => (await page.locator('#stage').boundingBox()).height).toBe(height - 100);
   await page.waitForTimeout(200);
   await page.keyboard.type('2');
   await page.keyboard.press('Enter');
