@@ -3,6 +3,7 @@
   --bg: light-dark(#faf8f3, #1c1a17);
   --text: light-dark(#2b2926, #b8b0a2);
   --muted: light-dark(#6f6a61, #8f887c);
+  --bottom: max(12px, env(safe-area-inset-bottom) - 10px); /* 홈 막대는 안전 영역의 아래쪽만 쓰므로 글을 조금 더 내린다. */
 }
 * { box-sizing: border-box; touch-action: manipulation; } /* 빠르게 눌러도 확대되지 않게 한다. */
 body {
@@ -11,7 +12,7 @@ body {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   position: relative;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   background: var(--bg);
   color: var(--text);
   font-family: "Apple SD Gothic Neo", system-ui, sans-serif;
@@ -71,7 +72,7 @@ footer {
 .open input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .open:focus-within { outline: 2px solid currentColor; outline-offset: 4px; }
 /* 양손으로 번갈아 빠르게 누르면 두 손가락 확대로 읽히므로 본문에서는 확대를 끈다. 크게 보기는 글자 크기로 한다. */
-#stage { position: relative; min-width: 0; padding: 12px 24px; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: relative; min-width: 0; padding: 12px 24px var(--bottom); touch-action: none; -webkit-tap-highlight-color: transparent; }
 /* 폭(--page)은 app.js가 정수 px로 넣는다. 소수 폭이면 페이지가 쌓일수록 어긋난다. */
 #book, #measure {
   width: var(--page, 100%);
@@ -84,7 +85,7 @@ footer {
 #book { margin: 0 auto; }
 /* 책 전체를 쪽 폭의 단으로 나눠 어느 글자가 몇 쪽인지 재는 곳. 자리를 차지하거나 그려지지 않는다. */
 #measure {
-  height: calc(100% - 24px); /* #stage의 위아래 여백 */
+  height: calc(100% - 12px - var(--bottom)); /* #stage의 위아래 여백 */
   position: absolute;
   top: 12px;
   left: 0;

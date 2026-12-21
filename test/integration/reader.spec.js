@@ -284,3 +284,16 @@ test('좁은 화면에서도 위쪽 바의 버튼이 겹치거나 넘치지 않�
   for (let i = 1; i < boxes.length; i++) expect(boxes[i].left).toBeGreaterThanOrEqual(boxes[i - 1].right);
   expect(boxes.at(-1).right).toBeLessThanOrEqual(320);
 });
+
+test('아래 여백이 기기마다 달라도 쪽을 나누는 높이와 보이는 높이가 같다', async ({ page }) => {
+  await open(page, longText);
+  for (const bottom of ['12px', '24px']) {
+    const [book, measure, gap] = await page.evaluate((bottom) => {
+      document.documentElement.style.setProperty('--bottom', bottom);
+      const box = (id) => document.getElementById(id).getBoundingClientRect();
+      return [box('book').height, box('measure').height, innerHeight - box('book').bottom];
+    }, bottom);
+    expect(measure).toBe(book);
+    expect(gap).toBe(parseFloat(bottom));
+  }
+});
