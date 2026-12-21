@@ -187,3 +187,38 @@ test('이동 바와 쪽 번호는 얇은 한 줄만 차지한다', async ({ page
   await open(page, longText);
   expect((await page.locator('footer').boundingBox()).height).toBeLessThanOrEqual(32);
 });
+
+const fontSize = (page) => page.locator('#book').evaluate((book) => parseFloat(getComputedStyle(book).fontSize));
+
+test('글자 크기를 바꿔도 읽던 글자가 보이고, 새로고침해도 크기를 유지한다', async ({ page }) => {
+  await open(page, unevenText);
+  const initial = await fontSize(page);
+  await page.getByRole('slider').fill(String(Math.round((await total(page)) / 2)));
+  await markFirstLetter(page);
+  const larger = page.getByRole('button', { name: '글자 크게' });
+  for (let i = 0; i < 3; i++) {
+    await larger.click();
+    expect(await markVisible(page)).toBe(true);
+  }
+  const changed = await fontSize(page);
+  expect(changed).toBeGreaterThan(initial);
+  await page.reload();
+  expect(await fontSize(page)).toBe(changed);
+  await page.getByRole('button', { name: '글자 작게' }).click();
+  expect(await fontSize(page)).toBeLessThan(changed);
+});
+
+test('글자 크기는 최소와 최대에서 멈춘다', async ({ page }) => {
+  for (const [name, limit] of [['글자 크게', 35], ['글자 작게', 13]]) {
+    const button = page.getByRole('button', { name });
+    for (let i = 0; i < 20 && await button.isEnabled(); i++) await button.click();
+    await expect(button).toBeDisabled();
+    expect(await fontSize(page)).toBe(limit);
+  }
+});
+
+test('저장된 글자 크기가 잘못됐으면 기본 크기를 쓴다', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('fontSize', '엉뚱한 값'));
+  await page.reload();
+  expect(await fontSize(page)).toBe(19);
+});

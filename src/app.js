@@ -5,8 +5,8 @@ const MAX_PAGE_WIDTH = 680;
 const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 40;
 
-const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek] =
-  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek, smaller, larger] =
+  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger'].map((id) => document.getElementById(id));
 
 let opened = false;
 let page = 0;
@@ -121,7 +121,7 @@ const keys = {
   End: () => total - 1,
 };
 addEventListener('keydown', (event) => {
-  if (!keys[event.key] || event.target === fileInput || (event.key === ' ' && event.target === themeButton) || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!keys[event.key] || event.target === fileInput || (event.key === ' ' && event.target.matches('button')) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault();
   goTo(keys[event.key]());
 });
@@ -144,15 +144,34 @@ stage.addEventListener('touchend', ({ changedTouches }) => {
 
 seek.addEventListener('input', () => goTo(seek.valueAsNumber - 1));
 
+const FONT = { min: 13, max: 35, step: 2, initial: 19 };
+let fontSize = Number(localStorage.getItem('fontSize'));
+if (!(fontSize >= FONT.min && fontSize <= FONT.max)) fontSize = FONT.initial;
+function setFontSize(size) {
+  fontSize = Math.min(Math.max(size, FONT.min), FONT.max);
+  localStorage.setItem('fontSize', fontSize);
+  book.style.setProperty('--font-size', `${fontSize}px`);
+  smaller.disabled = fontSize === FONT.min;
+  larger.disabled = fontSize === FONT.max;
+  relayout();
+}
+smaller.addEventListener('click', () => setFontSize(fontSize - FONT.step));
+larger.addEventListener('click', () => setFontSize(fontSize + FONT.step));
+setFontSize(fontSize);
+
+// 마우스로 버튼을 누른 뒤에도 스페이스로 페이지를 넘길 수 있게 한다.
+document.querySelector('header').addEventListener('click', (event) => {
+  if (event.detail && event.target.matches('button')) event.target.blur();
+});
+
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const isNight = () => (localStorage.getItem('theme') ?? (systemDark.matches ? 'dark' : 'light')) === 'dark';
 const labelTheme = () => { themeButton.textContent = isNight() ? '주간' : '야간'; };
-themeButton.addEventListener('click', (event) => {
+themeButton.addEventListener('click', () => {
   const theme = isNight() ? 'light' : 'dark';
   localStorage.setItem('theme', theme);
   document.documentElement.style.colorScheme = theme;
   labelTheme();
-  if (event.detail) themeButton.blur(); // 마우스로 누른 뒤에도 스페이스로 페이지를 넘길 수 있게 한다.
 });
 systemDark.addEventListener('change', labelTheme);
 labelTheme();

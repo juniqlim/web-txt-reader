@@ -17,7 +17,12 @@ body {
 }
 header, footer { padding: 10px 20px; color: var(--muted); font-size: 14px; }
 header { display: flex; gap: 16px; align-items: center; }
-#theme { flex: none; margin-left: auto; padding: 6px 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+header button { flex: none; padding: 6px 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+header button:disabled { opacity: 0.35; cursor: default; }
+#font { flex: none; display: flex; align-items: baseline; margin-left: auto; }
+#font button { width: 36px; line-height: 1; }
+#font #smaller { font-size: 13px; }
+#font #larger { font-size: 20px; }
 #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 footer { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; max-width: 728px; min-height: 28px; margin: 0 auto; padding: 0 24px 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
 #seek { flex: 1; min-width: 0; height: 24px; margin: 0; appearance: none; background: none; cursor: pointer; }
@@ -41,7 +46,7 @@ footer { display: flex; justify-content: center; align-items: center; gap: 12px;
   column-width: var(--page, auto);
   column-gap: 40px;
   column-fill: auto;
-  font-size: 19px;
+  font-size: var(--font-size, 19px);
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
