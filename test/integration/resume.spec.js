@@ -63,7 +63,7 @@ test('저장한 책을 다 읽어오기 전에도 읽던 쪽이 바로 보인다
   await showBars(page);
   await page.getByRole('button', { name: '글자 크게' }).click();
   await goTo(page, 7);
-  const seen = () => page.evaluate(() => ['title', 'jump', 'total', 'book'].map((id) => document.getElementById(id).value ?? document.getElementById(id).textContent)
+  const seen = () => page.evaluate(() => ['title', 'jump', 'total', 'percent', 'book'].map((id) => document.getElementById(id).value ?? document.getElementById(id).textContent)
     .concat(getComputedStyle(document.getElementById('book')).fontSize, document.getElementById('book').offsetWidth));
   const before = await seen();
   await page.evaluate(() => sessionStorage.setItem('hold', '1'));

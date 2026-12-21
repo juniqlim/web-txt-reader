@@ -65,8 +65,10 @@ footer {
 #seek::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--muted); }
 #status { flex: none; display: flex; align-items: center; min-width: 72px; justify-content: flex-end; }
 /* 바는 얇게 두고 누를 자리만 넓힌다. 글자가 16px보다 작으면 아이폰 사파리가 화면을 확대한다. */
-#jump { box-sizing: content-box; width: 3ch; padding: 6px 6px 6px 20px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
-#jump:focus { outline: none; color: var(--text); }
+#jump, #percent { box-sizing: content-box; width: 3ch; padding: 6px 6px 6px 12px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
+#jump:focus, #percent:focus { outline: none; color: var(--text); }
+#progress { flex: none; }
+#percent { padding-inline: 4px 2px; }
 #total { font-variant-numeric: tabular-nums; }
 .open { flex: none; display: flex; align-items: center; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .open input { position: absolute; width: 1px; height: 1px; opacity: 0; }

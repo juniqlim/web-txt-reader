@@ -15,3 +15,19 @@ export function firstIndex(length, matches) {
   }
   return low;
 }
+
+// 글자 크기나 기기가 달라도 같은 자리를 가리키도록 쪽이 아닌 글자 수로 비율을 낸다.
+// starts는 문단마다 앞에 있는 글자 수이고, 마지막 값은 책 전체의 글자 수다.
+export function percentAt(starts, { paragraph, index }) {
+  const total = starts.at(-1);
+  const scale = total > 300_000 ? 100 : 10;
+  const percent = (starts[paragraph] + index) * 100 * scale / total;
+  return (Math.ceil(percent) / scale).toFixed(scale === 100 ? 2 : 1); // 내리면 그 비율로 돌아왔을 때 앞 쪽으로 간다.
+}
+
+export function letterAt(starts, percent) {
+  const total = starts.at(-1);
+  const offset = Math.min(Math.floor(percent * total / 100), total - 1);
+  const paragraph = firstIndex(starts.length - 1, (i) => starts[i + 1] > offset);
+  return { paragraph, index: offset - starts[paragraph] };
+}

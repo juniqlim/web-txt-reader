@@ -77,3 +77,37 @@ test('입력하는 동안 화면이 다시 나뉘어도 입력한 숫자가 지�
   await page.keyboard.press('Enter');
   await expect.poll(() => status(page)).toMatch(/^12 \//);
 });
+
+test('글자 크기와 화면이 달라도 비율을 넣으면 같은 자리로 가고, 되돌아와도 같은 쪽이다', async ({ page }) => {
+  const percent = page.getByLabel('이동할 비율');
+  const goTo = async (value) => {
+    await percent.click();
+    await page.keyboard.type(value);
+    await page.keyboard.press('Enter');
+  };
+  const size = page.viewportSize();
+  await expect(percent).toHaveValue('0.0');
+  await jump(page).click();
+  await page.keyboard.type('9');
+  await page.keyboard.press('Enter');
+  const here = await status(page);
+  const spot = await percent.inputValue();
+
+  // 다른 기기처럼 화면과 글자 크기를 바꾼다.
+  await page.keyboard.press('Home');
+  await page.setViewportSize({ width: 700, height: 500 });
+  await page.getByRole('button', { name: '글자 크게' }).click();
+  await expect.poll(() => status(page)).not.toContain(here.split(' / ')[1]);
+  await goTo(spot);
+  expect(Number(await percent.inputValue())).toBeLessThanOrEqual(Number(spot));
+  await page.keyboard.press('ArrowRight');
+  expect(Number(await percent.inputValue())).toBeGreaterThan(Number(spot));
+
+  await page.setViewportSize(size);
+  await page.getByRole('button', { name: '글자 작게' }).click();
+  await expect.poll(() => status(page)).toContain(here.split(' / ')[1]);
+  await goTo(`${spot.replace('.', ',')}%`); // 아이폰 숫자판은 지역에 따라 쉼표를 쓴다.
+  expect(await status(page)).toBe(here);
+  await goTo('100');
+  await expect.poll(() => status(page)).toMatch(/^(\d+) \/ \1$/);
+});

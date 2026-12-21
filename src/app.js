@@ -1,5 +1,5 @@
 import { decodeText, toParagraphs } from './text.js';
-import { clampPage, firstIndex, pageCount } from './paging.js';
+import { clampPage, firstIndex, letterAt, pageCount, percentAt } from './paging.js';
 import { isPdf, NoTextError, readPdfText } from './pdf.js';
 import { loadLastBook, loadPosition, saveLastBook, savePosition } from './storage.js';
 
@@ -8,13 +8,14 @@ const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 30; // 이보다 적게 움직이면 탭으로 본다.
 const LONG_PRESS = 500;
 
-const [fileInput, title, stage, book, totalLabel, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump, header, footer, spacing] =
-  ['file', 'title', 'stage', 'book', 'total', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump', 'header', 'footer', 'spacing'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, totalLabel, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump, percent, header, footer, spacing] =
+  ['file', 'title', 'stage', 'book', 'total', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump', 'percent', 'header', 'footer', 'spacing'].map((id) => document.getElementById(id));
 
 let current = null; // 열려 있는 책 { name, bytes }
 let page = 0;
 let total = 1;
 let pageWidth = 0;
+let starts = [0]; // 문단마다 앞에 있는 글자 수. 마지막은 책 전체의 글자 수
 let anchor = { paragraph: 0, index: 0 }; // 마지막으로 직접 넘긴 쪽의 첫 글자. 쪽이 다시 나뉘면 이 글자를 찾아간다.
 
 // 책 전체는 보이지 않는 measure에 펼쳐 쪽을 나누는 데만 쓴다.
@@ -45,6 +46,9 @@ const createParagraph = (text) => {
   return p;
 };
 
+let shown = { page: 1, percent: '0.0' };
+const isTyping = (input) => document.activeElement === input;
+
 function show(next) {
   page = clampPage(next, total);
   const start = firstLetter(page);
@@ -59,8 +63,11 @@ function show(next) {
   book.replaceChildren(...paragraphs);
   seek.max = total;
   seek.value = page + 1;
-  if (document.activeElement !== jump) jump.value = page + 1;
+  shown = { page: page + 1, percent: percentAt(starts, start) };
+  if (!isTyping(jump)) jump.value = shown.page;
+  if (!isTyping(percent)) percent.value = shown.percent;
   jump.style.width = `${String(total).length}ch`;
+  percent.style.width = `${shown.percent.length}ch`;
   totalLabel.textContent = `/ ${total}`;
   saveScreen();
   return start;
@@ -72,7 +79,7 @@ function saveScreen() {
     style: stage.style.cssText,
     book: book.innerHTML,
     title: title.textContent,
-    page: page + 1,
+    ...shown,
     total,
   }));
 }
@@ -105,6 +112,8 @@ function layout() {
 function render(book) {
   const paragraphs = toParagraphs(decodeText(book.bytes));
   measure.replaceChildren(...paragraphs.map(createParagraph));
+  starts = [0];
+  for (const { length } of paragraphs) starts.push(starts.at(-1) + length);
   title.textContent = book.name;
   current = book;
   const saved = loadPosition(book);
@@ -201,8 +210,9 @@ const keys = {
   End: () => total - 1,
 };
 addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && event.target !== jump) return toggleBars();
-  if (!keys[event.key] || event.target === fileInput || event.target === jump || (event.key === ' ' && event.target.matches('button')) || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.target === jump || event.target === percent) return;
+  if (event.key === 'Escape') return toggleBars();
+  if (!keys[event.key] || event.target === fileInput || (event.key === ' ' && event.target.matches('button')) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault();
   goTo(keys[event.key]());
 });
@@ -210,7 +220,7 @@ addEventListener('keydown', (event) => {
 // 탭과 스와이프를 한곳에서 가른다. 손가락은 누르는 동안 조금씩 밀리므로 click에만 기대면 놓치는 탭이 생긴다.
 const presses = new Map(); // 양손으로 누르면 겹칠 수 있어 손가락마다 따로 센다.
 stage.addEventListener('pointerdown', (event) => {
-  if (document.activeElement === jump) return jump.blur(); // 쪽 번호 입력을 마치는 누름
+  if (isTyping(jump) || isTyping(percent)) return document.activeElement.blur(); // 숫자 입력을 마치는 누름
   // 글자 선택을 푸는 누름은 넘기지 않는다.
   if (event.button !== 0 || !getSelection().isCollapsed) return;
   presses.set(event.pointerId, { x: event.clientX, y: event.clientY, time: event.timeStamp });
@@ -237,20 +247,26 @@ stage.addEventListener('pointerup', (event) => {
 
 seek.addEventListener('input', () => goTo(seek.valueAsNumber - 1));
 
-// 바로 새 숫자를 넣도록 비우고, 지금 쪽은 흐리게 남겨 둔다.
-jump.addEventListener('focus', () => {
-  jump.placeholder = page + 1;
-  jump.value = '';
-});
-jump.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') jump.value = '';
-  if (event.key === 'Escape' || event.key === 'Enter') jump.blur();
-});
-// 아이폰 숫자판에는 엔터가 없어 입력칸을 떠날 때 이동한다.
-jump.addEventListener('blur', () => {
-  if (/^\d+$/.test(jump.value.trim())) goTo(Number(jump.value) - 1);
-  jump.value = page + 1;
-});
+for (const [input, name, move] of [
+  [jump, 'page', (number) => goTo(Math.floor(number) - 1)],
+  [percent, 'percent', (number) => goTo(pageOf(letterAt(starts, number)))],
+]) {
+  // 바로 새 숫자를 넣도록 비우고, 지금 값은 흐리게 남겨 둔다.
+  input.addEventListener('focus', () => {
+    input.placeholder = shown[name];
+    input.value = '';
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') input.value = '';
+    if (event.key === 'Escape' || event.key === 'Enter') input.blur();
+  });
+  // 아이폰 숫자판에는 엔터가 없어 입력칸을 떠날 때 이동한다.
+  input.addEventListener('blur', () => {
+    const number = input.value.trim().replace(',', '.').replace(/%$/, '');
+    if (current && /^\d+(\.\d*)?$/.test(number)) move(Number(number));
+    input.value = shown[name];
+  });
+}
 
 const FONT = { min: 13, max: 35, step: 2, initial: 19 };
 let fontSize = Number(localStorage.getItem('fontSize'));

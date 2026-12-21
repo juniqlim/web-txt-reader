@@ -39,6 +39,7 @@
   <footer id="footer" hidden>
     <input id="seek" type="range" min="1" value="1" aria-label="페이지 이동">
     <label id="status"><input id="jump" inputmode="numeric" autocomplete="off" enterkeyhint="go" aria-label="이동할 쪽 번호"><span id="total"></span></label>
+    <label id="progress"><input id="percent" inputmode="decimal" autocomplete="off" enterkeyhint="go" aria-label="이동할 비율">%</label>
   </footer>
   <script>
     // 책을 읽어와 쪽을 나누는 동안 기다리지 않도록, 마지막에 보던 화면부터 그린다. app.js의 saveScreen이 저장한다.
@@ -50,6 +51,7 @@
         $('book').innerHTML = saved.book;
         $('title').textContent = saved.title;
         $('jump').value = saved.page;
+        $('percent').value = saved.percent ?? '';
         $('total').textContent = `/ ${saved.total}`;
         Object.assign($('seek'), { max: saved.total, value: saved.page });
         $('header').hidden = true;
