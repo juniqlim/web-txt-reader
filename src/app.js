@@ -1,0 +1,100 @@
+import { decodeText, toParagraphs } from './text.js';
+import { clampPage, pageCount, remapPage } from './paging.js';
+
+const MAX_PAGE_WIDTH = 680;
+const GAP = 40; // style.css의 column-gap과 같아야 한다.
+const SWIPE_MIN = 40;
+
+const [fileInput, title, stage, book, status] =
+  ['file', 'title', 'stage', 'book', 'status'].map((id) => document.getElementById(id));
+
+let opened = false;
+let page = 0;
+let total = 1;
+let pageWidth = 0;
+let anchor = { page: 0, total: 1 }; // 마지막으로 직접 넘긴 위치. 크기를 계속 바꿔도 오차가 쌓이지 않게 한다.
+
+function show(next) {
+  page = clampPage(next, total);
+  book.scrollLeft = page * (pageWidth + GAP);
+  status.textContent = opened ? `${page + 1} / ${total}` : '';
+}
+
+function goTo(next) {
+  if (!opened) return;
+  show(next);
+  anchor = { page, total };
+}
+
+function layout() {
+  const style = getComputedStyle(stage);
+  const inner = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  pageWidth = Math.floor(Math.min(inner, MAX_PAGE_WIDTH));
+  book.style.setProperty('--page', `${pageWidth}px`);
+  total = pageCount(book.scrollWidth, pageWidth, GAP);
+}
+
+async function openFile(file) {
+  const paragraphs = toParagraphs(decodeText(new Uint8Array(await file.arrayBuffer())));
+  book.replaceChildren(...paragraphs.map((text) => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    return p;
+  }));
+  title.textContent = file.name;
+  opened = true;
+  layout();
+  goTo(0);
+}
+
+async function tryOpen(file) {
+  if (!file) return;
+  try {
+    await openFile(file);
+  } catch (error) {
+    console.error(error);
+    status.textContent = '파일을 읽지 못했어요. 다시 골라주세요.';
+  }
+}
+
+fileInput.addEventListener('change', async () => {
+  await tryOpen(fileInput.files[0]);
+  fileInput.value = ''; // 같은 파일을 다시 골라도 change가 발생하게 한다.
+  fileInput.blur();
+});
+
+const keys = {
+  ArrowRight: () => page + 1,
+  PageDown: () => page + 1,
+  ' ': () => page + 1,
+  ArrowLeft: () => page - 1,
+  PageUp: () => page - 1,
+  Home: () => 0,
+  End: () => total - 1,
+};
+addEventListener('keydown', (event) => {
+  if (!keys[event.key] || event.target === fileInput || event.metaKey || event.ctrlKey || event.altKey) return;
+  event.preventDefault();
+  goTo(keys[event.key]());
+});
+
+stage.addEventListener('click', (event) => {
+  if (!getSelection().isCollapsed) return; // 글자를 선택하는 중이면 넘기지 않는다.
+  goTo(event.clientX < innerWidth / 3 ? page - 1 : page + 1);
+});
+
+let touchStart = null;
+stage.addEventListener('touchstart', ({ touches }) => {
+  touchStart = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+}, { passive: true });
+stage.addEventListener('touchend', ({ changedTouches }) => {
+  if (!touchStart || !getSelection().isCollapsed) return;
+  const dx = changedTouches[0].clientX - touchStart.x;
+  const dy = changedTouches[0].clientY - touchStart.y;
+  if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy)) goTo(dx < 0 ? page + 1 : page - 1);
+}, { passive: true });
+
+new ResizeObserver(() => {
+  layout();
+  show(remapPage(anchor.page, anchor.total, total));
+}).observe(stage);

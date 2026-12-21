@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>TXT 리더</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <header>
+    <label class="open">파일 열기<input id="file" type="file" accept=".txt,text/plain"></label>
+    <span id="title"></span>
+  </header>
+  <main id="stage">
+    <article id="book"><p>TXT 파일을 열어주세요.</p></article>
+  </main>
+  <footer id="status" aria-live="polite"></footer>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
