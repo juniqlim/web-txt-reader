@@ -141,3 +141,23 @@ test('고른 적이 없으면 기기 설정을 따른다', async ({ page }) => {
   expect(await background(page)).toBe(NIGHT);
   await expect(page.getByRole('button', { name: '주간' })).toBeVisible();
 });
+
+test('이동 바로 원하는 페이지로 바로 간다', async ({ page }) => {
+  const seek = page.getByRole('slider', { name: '페이지 이동' });
+  await expect(seek).toBeHidden();
+  await open(page, longText);
+  const n = await total(page);
+  const box = await seek.boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 9, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, y, { steps: 5 });
+  const middle = Number((await status(page).textContent()).split('/')[0]);
+  expect(Math.abs(middle - n / 2)).toBeLessThan(n * 0.1);
+  await page.mouse.move(box.x + box.width - 1, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(status(page)).toHaveText(`${n} / ${n}`);
+  await page.keyboard.press('ArrowLeft');
+  await expect(status(page)).toHaveText(`${n - 1} / ${n}`);
+  await expect(seek).toHaveValue(String(n - 1));
+});

@@ -5,8 +5,8 @@ const MAX_PAGE_WIDTH = 680;
 const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 40;
 
-const [fileInput, title, stage, book, status, loading, loadingName, themeButton] =
-  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek] =
+  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek'].map((id) => document.getElementById(id));
 
 let opened = false;
 let page = 0;
@@ -17,6 +17,9 @@ let anchor = { page: 0, total: 1 }; // 마지막으로 직접 넘긴 위치. 크
 function show(next) {
   page = clampPage(next, total);
   book.scrollLeft = page * (pageWidth + GAP);
+  seek.disabled = !opened;
+  seek.max = total;
+  seek.value = page + 1;
   status.textContent = opened ? `${page + 1} / ${total}` : '';
 }
 
@@ -109,6 +112,8 @@ stage.addEventListener('touchend', ({ changedTouches }) => {
   const dy = changedTouches[0].clientY - touchStart.y;
   if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy)) goTo(dx < 0 ? page + 1 : page - 1);
 }, { passive: true });
+
+seek.addEventListener('input', () => goTo(seek.valueAsNumber - 1));
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const isNight = () => (localStorage.getItem('theme') ?? (systemDark.matches ? 'dark' : 'light')) === 'dark';
