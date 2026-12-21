@@ -33,7 +33,12 @@ footer { display: flex; justify-content: center; align-items: center; gap: 12px;
 #seek::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 35%, transparent); }
 #seek::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--muted); }
 #seek:disabled { display: none; }
-#status { min-width: 6em; text-align: right; }
+#status, #jump { flex: none; min-width: 72px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: right; }
+#status { position: relative; cursor: pointer; }
+#status:empty { visibility: hidden; }
+#status::before { content: ""; position: absolute; inset: -8px; } /* 바는 얇게 두고 누를 자리만 넓힌다. */
+#jump { width: 96px; height: 24px; font-size: 16px; border-radius: 0; } /* 16px보다 작으면 아이폰 사파리가 화면을 확대한다. */
+#status[hidden], #jump[hidden] { display: none; }
 .open { flex: none; display: flex; align-items: center; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .open input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .open:focus-within { outline: 2px solid currentColor; outline-offset: 4px; }

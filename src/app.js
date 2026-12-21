@@ -8,8 +8,8 @@ const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 30; // 이보다 적게 움직이면 탭으로 본다.
 const LONG_PRESS = 500;
 
-const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek, smaller, larger, measure, notice] =
-  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump] =
+  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump'].map((id) => document.getElementById(id));
 
 let current = null; // 열려 있는 책 { name, bytes }
 let page = 0;
@@ -195,7 +195,7 @@ const keys = {
   End: () => total - 1,
 };
 addEventListener('keydown', (event) => {
-  if (!keys[event.key] || event.target === fileInput || (event.key === ' ' && event.target.matches('button')) || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!keys[event.key] || event.target === fileInput || event.target === jump || (event.key === ' ' && event.target.matches('button')) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault();
   goTo(keys[event.key]());
 });
@@ -203,6 +203,7 @@ addEventListener('keydown', (event) => {
 // 탭과 스와이프를 한곳에서 가른다. 손가락은 누르는 동안 조금씩 밀리므로 click에만 기대면 놓치는 탭이 생긴다.
 const presses = new Map(); // 양손으로 누르면 겹칠 수 있어 손가락마다 따로 센다.
 stage.addEventListener('pointerdown', (event) => {
+  if (!jump.hidden) return jump.blur(); // 쪽 번호 입력을 마치는 누름
   // 글자 선택을 푸는 누름은 넘기지 않는다.
   if (event.button !== 0 || !getSelection().isCollapsed) return;
   presses.set(event.pointerId, { x: event.clientX, y: event.clientY, time: event.timeStamp });
@@ -226,6 +227,25 @@ stage.addEventListener('pointerup', (event) => {
 });
 
 seek.addEventListener('input', () => goTo(seek.valueAsNumber - 1));
+
+status.addEventListener('click', () => {
+  if (!current) return;
+  jump.value = '';
+  jump.placeholder = status.textContent;
+  status.hidden = true;
+  jump.hidden = false;
+  jump.focus();
+});
+jump.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') jump.value = '';
+  if (event.key === 'Escape' || event.key === 'Enter') jump.blur();
+});
+// 아이폰 숫자판에는 엔터가 없어 입력칸을 떠날 때 이동한다.
+jump.addEventListener('blur', () => {
+  if (/^\d+$/.test(jump.value.trim())) goTo(Number(jump.value) - 1);
+  jump.hidden = true;
+  status.hidden = false;
+});
 
 const FONT = { min: 13, max: 35, step: 2, initial: 19 };
 let fontSize = Number(localStorage.getItem('fontSize'));
