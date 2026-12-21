@@ -18,7 +18,7 @@
 </head>
 <body>
   <header>
-    <label class="open">파일 열기<input id="file" type="file" accept=".txt,text/plain"></label>
+    <label class="open">파일 열기<input id="file" type="file" accept=".txt,text/plain,.pdf,application/pdf"></label>
     <span id="title"></span>
     <div id="font">
       <button id="smaller" type="button" aria-label="글자 작게">가</button>
@@ -27,10 +27,11 @@
     <button id="theme" type="button"></button>
   </header>
   <main id="stage">
-    <article id="book"><p>TXT 파일을 열거나 여기로 끌어다 놓으세요.</p></article>
+    <article id="book"><p>TXT나 PDF 파일을 열거나 여기로 끌어다 놓으세요.</p></article>
     <div id="measure" aria-hidden="true"></div>
   </main>
   <div id="loading" role="status" hidden><span id="loading-name"></span> 여는 중…</div>
+  <button id="notice" type="button" role="alert" hidden></button>
   <footer>
     <input id="seek" type="range" disabled min="1" value="1" aria-label="페이지 이동">
     <div id="status" aria-live="polite"></div>

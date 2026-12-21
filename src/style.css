@@ -63,6 +63,22 @@ footer { display: flex; justify-content: center; align-items: center; gap: 12px;
 #measure[hidden] { display: none; }
 #stage p { margin: 0 0 0.6em; text-indent: 1em; }
 #stage .continued { text-indent: 0; }
+#notice {
+  position: fixed;
+  inset: auto 24px calc(48px + env(safe-area-inset-bottom));
+  z-index: 1;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font: inherit;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+#notice[hidden] { display: none; }
 #loading {
   position: fixed;
   inset: 0;

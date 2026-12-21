@@ -1,5 +1,6 @@
 import { decodeText, toParagraphs } from './text.js';
 import { clampPage, firstIndex, pageCount } from './paging.js';
+import { isPdf, NoTextError, readPdfText } from './pdf.js';
 import { loadLastBook, loadPosition, saveLastBook, savePosition } from './storage.js';
 
 const MAX_PAGE_WIDTH = 680;
@@ -7,8 +8,8 @@ const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 30; // 이보다 적게 움직이면 탭으로 본다.
 const LONG_PRESS = 500;
 
-const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek, smaller, larger, measure] =
-  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, status, loading, loadingName, themeButton, seek, smaller, larger, measure, notice] =
+  ['file', 'title', 'stage', 'book', 'status', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice'].map((id) => document.getElementById(id));
 
 let current = null; // 열려 있는 책 { name, bytes }
 let page = 0;
@@ -113,25 +114,37 @@ let latest = 0; // 여는 중에 다른 책을 열면 먼저 연 책의 결과�
 async function openBook(name, readBytes, alreadyShown = false) {
   const id = ++latest;
   loadingName.textContent = name;
+  notice.hidden = true;
   loading.hidden = alreadyShown;
   try {
     await nextPaint(); // 화면을 멈추는 작업 전에 보여줄 것부터 그린다.
-    const book = { name, bytes: await readBytes() };
+    const book = { name, bytes: await readBytes((done, total) => {
+      if (id === latest) loadingName.textContent = `${name} (${done} / ${total}쪽)`;
+    }) };
     if (id !== latest) return null;
     render(book);
     return book;
   } catch (error) {
     console.error(error);
-    if (id === latest) status.textContent = '파일을 읽지 못했어요. 다시 골라주세요.';
+    if (id === latest) {
+      notice.textContent = error instanceof NoTextError ? error.message : '파일을 읽지 못했어요. 다시 골라주세요.';
+      notice.hidden = false;
+    }
     return null;
   } finally {
     if (id === latest) loading.hidden = true;
   }
 }
 
+// PDF는 뽑은 글만 책으로 삼는다. 저장할 때도 원본 대신 글만 남아 가볍다.
+async function readFile(file, onProgress) {
+  if (await isPdf(file)) return new TextEncoder().encode(await readPdfText(file, onProgress));
+  return new Uint8Array(await file.arrayBuffer());
+}
+
 async function openFile(file) {
   if (!file) return;
-  const book = await openBook(file.name, async () => new Uint8Array(await file.arrayBuffer()));
+  const book = await openBook(file.name, (onProgress) => readFile(file, onProgress));
   if (!book) return;
   try {
     await saveLastBook(book);
@@ -156,6 +169,8 @@ async function resumeLastBook() {
     location.reload();
   }
 }
+
+notice.addEventListener('click', () => { notice.hidden = true; });
 
 fileInput.addEventListener('change', () => {
   openFile(fileInput.files[0]);

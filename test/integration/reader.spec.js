@@ -145,7 +145,7 @@ test('파일을 읽는 동안 진행 중임을 보여주고 끝나면 숨긴다'
 test('읽기에 실패하면 진행 표시를 숨기고 알린다', async ({ page }) => {
   await page.evaluate(() => { File.prototype.arrayBuffer = () => Promise.reject(new Error('읽기 실패')); });
   await pick(page, '본문');
-  await expect(status(page)).toContainText('읽지 못했어요');
+  await expect(page.locator('#notice')).toContainText('읽지 못했어요');
   await expect(page.locator('#loading')).toBeHidden();
 });
 
