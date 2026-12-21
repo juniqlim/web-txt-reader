@@ -56,3 +56,15 @@ test('책을 열기 전 안내문은 위쪽 바에 가리지 않는다', async (
   expect(guide.y).toBeGreaterThanOrEqual(header.y + header.height);
   await page.close();
 });
+
+test('폰에서도 이동 바가 아래 바의 절반을 넘고, 숫자는 잘리지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('End');
+  const { seek, clipped } = await page.evaluate(() => ({
+    seek: document.querySelector('#seek').offsetWidth,
+    clipped: ['jump', 'percent'].filter((id) => { const input = document.getElementById(id); return input.scrollWidth > input.clientWidth; }),
+  }));
+  expect(seek).toBeGreaterThan((390 - 48) / 2);
+  expect(clipped).toEqual([]);
+});
