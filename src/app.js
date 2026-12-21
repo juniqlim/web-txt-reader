@@ -166,7 +166,11 @@ document.querySelector('header').addEventListener('click', (event) => {
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const isNight = () => (localStorage.getItem('theme') ?? (systemDark.matches ? 'dark' : 'light')) === 'dark';
-const labelTheme = () => { themeButton.textContent = isNight() ? '주간' : '야간'; };
+const labelTheme = () => {
+  themeButton.textContent = isNight() ? '주간' : '야간';
+  // 상태 표시줄도 본문 배경과 같은 색으로 맞춘다.
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
+};
 themeButton.addEventListener('click', () => {
   const theme = isNight() ? 'light' : 'dark';
   localStorage.setItem('theme', theme);
@@ -177,3 +181,5 @@ systemDark.addEventListener('change', labelTheme);
 labelTheme();
 
 new ResizeObserver(relayout).observe(stage);
+
+navigator.serviceWorker?.register('sw.js').catch((error) => console.error('오프라인 준비 실패', error));
