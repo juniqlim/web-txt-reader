@@ -1,6 +1,6 @@
 // 앱 파일만 담아 두어 연결이 없어도 앱이 뜨게 한다. 여는 책은 서버로 가지 않으므로 여기서 다루지 않는다.
 const CACHE = 'web-txt-reader';
-const SHELL = ['./', 'manifest.json', 'icons/180.png', 'src/style.css', 'src/app.js', 'src/text.js', 'src/paging.js', 'src/storage.js', 'src/pdf.js', 'src/pdf-text.js', 'src/sync.js'];
+const SHELL = ['./', 'manifest.json', 'icons/180.png', 'src/style.css', 'src/app.js', 'src/text.js', 'src/paging.js', 'src/storage.js', 'src/pdf.js', 'src/pdf-text.js', 'src/sync.js', 'src/auth.js'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

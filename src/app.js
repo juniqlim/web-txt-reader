@@ -2,7 +2,8 @@ import { decodeText, toParagraphs } from './text.js';
 import { clampPage, firstIndex, letterAt, letterOf, pageCount, percentAt, positionAt } from './paging.js';
 import { isPdf, NoTextError, readPdfText } from './pdf.js';
 import { loadLastBook, loadPosition, saveLastBook, savePosition } from './storage.js';
-import { bookId, normalizeCode, shouldOffer, syncPosition, WrongCodeError } from './sync.js';
+import { freshSession, sessionFromHash, SignedOutError, signInUrl } from './auth.js';
+import { bookId, shouldOffer, syncPosition } from './sync.js';
 
 const MAX_PAGE_WIDTH = 680;
 const GAP = 40; // style.css의 column-gap과 같아야 한다.
@@ -330,33 +331,51 @@ addEventListener('beforeunload', () => {
   }, 3000);
 });
 
-// 기기끼리 읽은 자리 잇기. 연결 코드가 없으면 아무것도 보내지 않는다.
-let syncCode = localStorage.getItem('syncCode') ?? '';
+// 기기끼리 읽은 자리 잇기. 로그인하지 않았으면 아무것도 보내지 않는다.
+let session = JSON.parse(localStorage.getItem('session') ?? 'null');
+const returned = sessionFromHash(location.hash);
+if (returned) { // 구글 로그인에서 막 돌아왔다.
+  session = returned;
+  localStorage.setItem('session', JSON.stringify(session));
+  history.replaceState(null, '', location.pathname + location.search);
+}
+localStorage.removeItem('syncCode'); // 연결 코드를 쓰던 때의 흔적
 let pending = null; // 아직 보내지 못한 { book, letter, readAt }
 let uploadTimer = 0;
+let renewing = null; // 토큰을 동시에 두 번 새로 받지 않는다.
 const idOf = async (book) => (book.id ??= await bookId(book.bytes));
 
+async function token() {
+  renewing ??= freshSession(session).finally(() => { renewing = null; });
+  const fresh = await renewing;
+  if (session && fresh !== session) {
+    session = fresh;
+    localStorage.setItem('session', JSON.stringify(session));
+  }
+  return fresh.accessToken;
+}
+
 function failSync(error) {
-  if (!(error instanceof WrongCodeError)) return console.warn(error); // 연결이 없으면 다음에 다시 보낸다.
-  disconnect();
-  notice.textContent = '연결 코드가 맞지 않아요. 위쪽 바의 연결을 눌러 다시 넣어주세요.';
+  if (!(error instanceof SignedOutError)) return console.warn(error); // 인터넷이 없으면 다음에 다시 보낸다.
+  signOut();
+  notice.textContent = '로그인이 풀렸어요. 위쪽 바의 로그인을 눌러 다시 로그인해주세요.';
   notice.hidden = false;
 }
 
 function queueUpload() {
   resumeButton.hidden = true;
-  if (!syncCode) return;
+  if (!session) return;
   pending = { book: current, letter: letterOf(starts, anchor), readAt: Date.now() };
   clearTimeout(uploadTimer);
   uploadTimer = setTimeout(upload, 2000); // 빠르게 넘길 때마다 보내지 않는다.
 }
 
 async function upload(options) {
-  if (!syncCode || !pending) return;
+  if (!session || !pending) return;
   const { book, ...mine } = pending;
   pending = null;
   try {
-    await syncPosition(syncCode, await idOf(book), mine, fetch, options);
+    await syncPosition(await token(), await idOf(book), mine, fetch, options);
   } catch (error) {
     pending ??= { book, ...mine };
     failSync(error);
@@ -366,9 +385,9 @@ async function upload(options) {
 // 다른 기기에서 더 나중에 읽은 곳이 이 쪽 밖이면 그리로 갈지 묻는다.
 async function checkRemote() {
   const book = current;
-  if (!syncCode || !book) return;
+  if (!session || !book) return;
   try {
-    const latest = await syncPosition(syncCode, await idOf(book));
+    const latest = await syncPosition(await token(), await idOf(book));
     if (book !== current || measure.hidden) return;
     const start = letterOf(starts, firstLetter(page));
     const end = page + 1 < total ? letterOf(starts, firstLetter(page + 1)) : starts.at(-1);
@@ -382,33 +401,18 @@ async function checkRemote() {
   }
 }
 
-function disconnect() {
-  syncCode = '';
-  localStorage.removeItem('syncCode');
+function signOut() {
+  session = null;
+  localStorage.removeItem('session');
   resumeButton.hidden = true;
   labelSync();
 }
-const labelSync = () => { syncButton.textContent = syncCode ? '연결됨' : '연결'; };
+const labelSync = () => { syncButton.textContent = session ? '로그아웃' : '로그인'; };
 labelSync();
 
-syncButton.addEventListener('click', async () => {
-  if (syncCode) {
-    if (confirm('다른 기기와 읽은 자리 잇기를 끊을까요?')) disconnect();
-    return;
-  }
-  const code = normalizeCode(prompt('다른 기기와 읽은 자리를 이으려면 연결 코드를 넣으세요.') ?? '');
-  if (!code) return;
-  try {
-    await syncPosition(code, current ? await idOf(current) : '0'.repeat(64)); // 코드가 맞는지만 본다.
-  } catch (error) {
-    notice.textContent = error instanceof WrongCodeError ? '연결 코드가 맞지 않아요.' : '연결하지 못했어요. 인터넷 연결을 확인해주세요.';
-    notice.hidden = false;
-    return;
-  }
-  syncCode = code;
-  localStorage.setItem('syncCode', code);
-  labelSync();
-  checkRemote();
+syncButton.addEventListener('click', () => {
+  if (!session) location.assign(signInUrl(location.origin + location.pathname));
+  else if (confirm('로그아웃할까요? 다른 기기와 읽은 자리를 더 잇지 않아요.')) signOut();
 });
 
 // 다른 앱으로 가면 바로 보내고, 돌아오면 그새 다른 기기에서 읽었는지 본다.
