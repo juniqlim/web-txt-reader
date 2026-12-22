@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { bookId, normalizeCode, shouldOffer, syncPosition } from '../src/sync.js';
 
 test('연결 코드는 대소문자, 띄어쓰기, 줄표가 달라도 같다', () => {
-  assert.equal(normalizeCode(' FK5R-ms6e ajx2–7grw\n'), 'fk5rms6eajx27grw');
+  assert.equal(normalizeCode(' AB12-cd34 ef56–gh78\n'), 'ab12cd34ef56gh78');
 });
 
 test('같은 내용의 책은 기기가 달라도 같은 이름을 갖는다', async () => {
