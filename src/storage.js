@@ -23,5 +23,7 @@ export const loadLastBook = () => run('readonly', (books) => books.get('last'));
 
 // 읽던 위치는 앱이 갑자기 닫혀도 남도록 곧바로 저장되는 localStorage에 둔다.
 const positionKey = ({ name, bytes }) => `position:${bytes.length}:${name}`;
-export const savePosition = (book, position) => localStorage.setItem(positionKey(book), JSON.stringify(position));
+// at은 읽은 시각이다. 다른 기기에서 읽은 자리와 어느 쪽이 나중인지 견준다.
+export const savePosition = (book, { paragraph, index }) =>
+  localStorage.setItem(positionKey(book), JSON.stringify({ paragraph, index, at: Date.now() }));
 export const loadPosition = (book) => JSON.parse(localStorage.getItem(positionKey(book)));

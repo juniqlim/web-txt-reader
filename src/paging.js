@@ -25,9 +25,13 @@ export function percentAt(starts, { paragraph, index }) {
   return (Math.ceil(percent) / scale).toFixed(scale === 100 ? 2 : 1); // 내리면 그 비율로 돌아왔을 때 앞 쪽으로 간다.
 }
 
-export function letterAt(starts, percent) {
-  const total = starts.at(-1);
-  const offset = Math.min(Math.floor(percent * total / 100), total - 1);
+export const letterAt = (starts, percent) => positionAt(starts, Math.floor(percent * starts.at(-1) / 100));
+
+// 책 처음부터 센 글자 수와 { 문단, 문단 안의 위치 }를 오간다.
+export function positionAt(starts, letter) {
+  const offset = Math.min(letter, starts.at(-1) - 1);
   const paragraph = firstIndex(starts.length - 1, (i) => starts[i + 1] > offset);
   return { paragraph, index: offset - starts[paragraph] };
 }
+
+export const letterOf = (starts, { paragraph, index }) => starts[paragraph] + index;

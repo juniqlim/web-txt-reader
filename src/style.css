@@ -44,6 +44,10 @@ header button { flex: none; padding: 0; border: 0; background: none; color: var(
 header button:disabled { opacity: 0.35; cursor: default; }
 #font { flex: none; display: flex; margin-left: auto; }
 #font button { width: 44px; line-height: 1; }
+@media (max-width: 360px) {
+  header { gap: 4px; padding-inline: calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-right)); }
+  header button, #font button { min-width: 40px; width: auto; }
+}
 #spacing svg { display: block; margin: auto; }
 #font #smaller { font-size: 13px; }
 #font #larger { font-size: 20px; }
@@ -101,7 +105,7 @@ footer {
 #stage p { margin: 0 0 0.6em; text-indent: 1em; }
 #stage .continued { text-indent: 0; }
 #stage .guide { margin-top: 48px; } /* 책을 열기 전에는 위쪽 바가 늘 보인다. */
-#notice {
+#notice, #resume {
   position: fixed;
   inset: auto 24px calc(56px + env(safe-area-inset-bottom));
   z-index: 1;
@@ -116,7 +120,7 @@ footer {
   line-height: 1.5;
   word-break: keep-all;
 }
-#notice[hidden] { display: none; }
+#notice[hidden], #resume[hidden] { display: none; }
 #loading {
   position: fixed;
   inset: 0;

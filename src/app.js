@@ -1,15 +1,16 @@
 import { decodeText, toParagraphs } from './text.js';
-import { clampPage, firstIndex, letterAt, pageCount, percentAt } from './paging.js';
+import { clampPage, firstIndex, letterAt, letterOf, pageCount, percentAt, positionAt } from './paging.js';
 import { isPdf, NoTextError, readPdfText } from './pdf.js';
 import { loadLastBook, loadPosition, saveLastBook, savePosition } from './storage.js';
+import { bookId, normalizeCode, shouldOffer, syncPosition, WrongCodeError } from './sync.js';
 
 const MAX_PAGE_WIDTH = 680;
 const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 30; // 이보다 적게 움직이면 탭으로 본다.
 const LONG_PRESS = 500;
 
-const [fileInput, title, stage, book, totalLabel, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump, percent, header, footer, spacing] =
-  ['file', 'title', 'stage', 'book', 'total', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump', 'percent', 'header', 'footer', 'spacing'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, totalLabel, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump, percent, header, footer, spacing, syncButton, resumeButton] =
+  ['file', 'title', 'stage', 'book', 'total', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump', 'percent', 'header', 'footer', 'spacing', 'sync', 'resume'].map((id) => document.getElementById(id));
 
 let current = null; // 열려 있는 책 { name, bytes }
 let page = 0;
@@ -99,6 +100,7 @@ function goTo(next) {
   if (!current || measure.hidden) return;
   anchor = show(next);
   savePosition(current, anchor);
+  queueUpload();
 }
 
 function layout() {
@@ -138,6 +140,7 @@ async function openBook(name, readBytes, alreadyShown = false) {
     if (id !== latest) return null;
     render(book);
     if (!alreadyShown) toggleBars(false);
+    checkRemote();
     return book;
   } catch (error) {
     console.error(error);
@@ -325,6 +328,93 @@ addEventListener('beforeunload', () => {
     measure.hidden = false;
     relayout();
   }, 3000);
+});
+
+// 기기끼리 읽은 자리 잇기. 연결 코드가 없으면 아무것도 보내지 않는다.
+let syncCode = localStorage.getItem('syncCode') ?? '';
+let pending = null; // 아직 보내지 못한 { book, letter, readAt }
+let uploadTimer = 0;
+const idOf = async (book) => (book.id ??= await bookId(book.bytes));
+
+function failSync(error) {
+  if (!(error instanceof WrongCodeError)) return console.warn(error); // 연결이 없으면 다음에 다시 보낸다.
+  disconnect();
+  notice.textContent = '연결 코드가 맞지 않아요. 위쪽 바의 연결을 눌러 다시 넣어주세요.';
+  notice.hidden = false;
+}
+
+function queueUpload() {
+  resumeButton.hidden = true;
+  if (!syncCode) return;
+  pending = { book: current, letter: letterOf(starts, anchor), readAt: Date.now() };
+  clearTimeout(uploadTimer);
+  uploadTimer = setTimeout(upload, 2000); // 빠르게 넘길 때마다 보내지 않는다.
+}
+
+async function upload(options) {
+  if (!syncCode || !pending) return;
+  const { book, ...mine } = pending;
+  pending = null;
+  try {
+    await syncPosition(syncCode, await idOf(book), mine, fetch, options);
+  } catch (error) {
+    pending ??= { book, ...mine };
+    failSync(error);
+  }
+}
+
+// 다른 기기에서 더 나중에 읽은 곳이 이 쪽 밖이면 그리로 갈지 묻는다.
+async function checkRemote() {
+  const book = current;
+  if (!syncCode || !book) return;
+  try {
+    const latest = await syncPosition(syncCode, await idOf(book));
+    if (book !== current || measure.hidden) return;
+    const start = letterOf(starts, firstLetter(page));
+    const end = page + 1 < total ? letterOf(starts, firstLetter(page + 1)) : starts.at(-1);
+    if (!shouldOffer(latest, { readAt: loadPosition(book)?.at ?? 0, start, end })) return;
+    const position = positionAt(starts, latest.letter);
+    resumeButton.textContent = `다른 기기에서 ${percentAt(starts, position)}%까지 읽었어요. 누르면 이어 읽어요.`;
+    resumeButton.onclick = () => goTo(pageOf(position));
+    resumeButton.hidden = false;
+  } catch (error) {
+    failSync(error);
+  }
+}
+
+function disconnect() {
+  syncCode = '';
+  localStorage.removeItem('syncCode');
+  resumeButton.hidden = true;
+  labelSync();
+}
+const labelSync = () => { syncButton.textContent = syncCode ? '연결됨' : '연결'; };
+labelSync();
+
+syncButton.addEventListener('click', async () => {
+  if (syncCode) {
+    if (confirm('다른 기기와 읽은 자리 잇기를 끊을까요?')) disconnect();
+    return;
+  }
+  const code = normalizeCode(prompt('다른 기기와 읽은 자리를 이으려면 연결 코드를 넣으세요.') ?? '');
+  if (!code) return;
+  try {
+    await syncPosition(code, current ? await idOf(current) : '0'.repeat(64)); // 코드가 맞는지만 본다.
+  } catch (error) {
+    notice.textContent = error instanceof WrongCodeError ? '연결 코드가 맞지 않아요.' : '연결하지 못했어요. 인터넷 연결을 확인해주세요.';
+    notice.hidden = false;
+    return;
+  }
+  syncCode = code;
+  localStorage.setItem('syncCode', code);
+  labelSync();
+  checkRemote();
+});
+
+// 다른 앱으로 가면 바로 보내고, 돌아오면 그새 다른 기기에서 읽었는지 본다.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') upload({ keepalive: true });
+  else checkRemote();
 });
 
 resumeLastBook();

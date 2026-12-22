@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clampPage, firstIndex, letterAt, pageCount, percentAt } from '../src/paging.js';
+import { clampPage, firstIndex, letterAt, letterOf, pageCount, percentAt, positionAt } from '../src/paging.js';
 
 test('마지막 페이지 뒤에는 간격이 없어도 페이지 수를 맞게 센다', () => {
   // 폭 300 페이지 3개 + 간격 40 두 개
@@ -49,4 +49,11 @@ test('나타낸 비율로 돌아가면 그 글자이거나 바로 뒤 0.1% 안�
     const distance = book[back.paragraph] + back.index - book[letter.paragraph] - letter.index;
     assert.ok(distance >= 0 && distance <= 124, `${offset}: ${distance}`);
   }
+});
+
+test('책 처음부터 센 글자 수로 문단과 그 안의 위치를 찾는다', () => {
+  assert.deepEqual(positionAt(starts, 0), { paragraph: 0, index: 0 });
+  assert.deepEqual(positionAt(starts, 45), { paragraph: 2, index: 5 });
+  assert.deepEqual(positionAt(starts, 500), { paragraph: 2, index: 59 });
+  assert.equal(letterOf(starts, { paragraph: 2, index: 5 }), 45);
 });
