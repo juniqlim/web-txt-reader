@@ -44,11 +44,17 @@ header button { flex: none; padding: 0; border: 0; background: none; color: var(
 header button:disabled { opacity: 0.35; cursor: default; }
 #font { flex: none; display: flex; margin-left: auto; }
 #font button { width: 44px; line-height: 1; }
-@media (max-width: 360px) {
+@media (max-width: 400px) {
   header { gap: 4px; padding-inline: calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-right)); }
   header button, #font button { min-width: 40px; width: auto; }
 }
-#spacing svg { display: block; margin: auto; }
+@media (max-width: 350px) {
+  header { gap: 0; }
+  header button, #font button { min-width: 36px; }
+  #title { display: none; }
+}
+#find[hidden] { display: none; }
+#spacing svg, #find svg { display: block; margin: auto; }
 #font #smaller { font-size: 13px; }
 #font #larger { font-size: 20px; }
 #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -121,6 +127,28 @@ footer {
   word-break: keep-all;
 }
 #notice[hidden], #resume[hidden] { display: none; }
+#search {
+  width: 100%;
+  max-width: 680px;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  border: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+#search[open] { display: flex; flex-direction: column; }
+#search::backdrop { background: var(--bg); }
+#search-bar { display: flex; gap: 8px; padding: 8px 12px 0 24px; }
+#query { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--muted); border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 16px; }
+#search-close { min-width: 52px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+#found { min-height: 1.5em; margin: 8px 24px; color: var(--muted); font-size: 14px; }
+#results { flex: 1; min-height: 0; margin: 0; padding: 0 12px env(safe-area-inset-bottom); overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+#results button { display: block; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; line-height: 1.5; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+#results button[aria-current] { background: color-mix(in srgb, var(--muted) 15%, transparent); }
+#results small { display: block; color: var(--muted); }
+mark { background-color: light-dark(#f3d98b, #6b5520); color: light-dark(#2b2926, #f0e6d2); }
 #loading {
   position: fixed;
   inset: 0;

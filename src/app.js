@@ -1,5 +1,6 @@
 import { decodeText, toParagraphs } from './text.js';
 import { clampPage, firstIndex, letterAt, letterOf, pageCount, percentAt, positionAt } from './paging.js';
+import { excerpt, findAll } from './search.js';
 import { isPdf, NoTextError, readPdfText } from './pdf.js';
 import { loadLastBook, loadPosition, saveLastBook, savePosition } from './storage.js';
 import { freshSession, sessionFromHash, SignedOutError, signInUrl } from './auth.js';
@@ -10,10 +11,12 @@ const GAP = 40; // style.css의 column-gap과 같아야 한다.
 const SWIPE_MIN = 30; // 이보다 적게 움직이면 탭으로 본다.
 const LONG_PRESS = 500;
 
-const [fileInput, title, stage, book, totalLabel, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump, percent, header, footer, spacing, syncButton, resumeButton] =
-  ['file', 'title', 'stage', 'book', 'total', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump', 'percent', 'header', 'footer', 'spacing', 'sync', 'resume'].map((id) => document.getElementById(id));
+const [fileInput, title, stage, book, totalLabel, loading, loadingName, themeButton, seek, smaller, larger, measure, notice, jump, percent, header, footer, spacing, syncButton, resumeButton, findButton, search, query, searchClose, foundLabel, results] =
+  ['file', 'title', 'stage', 'book', 'total', 'loading', 'loading-name', 'theme', 'seek', 'smaller', 'larger', 'measure', 'notice', 'jump', 'percent', 'header', 'footer', 'spacing', 'sync', 'resume', 'find', 'search', 'query', 'search-close', 'found', 'results'].map((id) => document.getElementById(id));
 
 let current = null; // 열려 있는 책 { name, bytes }
+let paragraphs = []; // 열려 있는 책의 문단
+let found = null; // 검색해서 찾아간 { paragraph, index, length }. 직접 쪽을 넘기면 지운다.
 let page = 0;
 let total = 1;
 let pageWidth = 0;
@@ -72,7 +75,20 @@ function show(next) {
   percent.style.width = `${shown.percent.length}ch`;
   totalLabel.textContent = `/ ${total}`;
   saveScreen();
+  highlight(start); // 표시는 다음에 열 때 남지 않도록 화면을 저장한 뒤에 한다.
   return start;
+}
+
+// 찾은 말이 다음 쪽까지 이어지면 이 쪽에 보이는 데까지만 표시한다.
+function highlight(start) {
+  const text = found && book.children[found.paragraph - start.paragraph]?.firstChild;
+  if (!text) return;
+  const from = found.index - (found.paragraph === start.paragraph ? start.index : 0);
+  const clamp = (offset) => Math.min(Math.max(offset, 0), text.length);
+  const range = document.createRange();
+  range.setStart(text, clamp(from));
+  range.setEnd(text, clamp(from + found.length));
+  range.surroundContents(document.createElement('mark'));
 }
 
 // 다음에 열 때 index.html이 책을 읽어오기 전에 먼저 그릴 화면
@@ -97,9 +113,11 @@ function toggleBars(visible = header.hidden) {
   header.hidden = footer.hidden = !visible;
 }
 
-function goTo(next) {
+function goTo(next, match = null) {
   if (!current || measure.hidden) return;
-  anchor = show(next);
+  found = match;
+  const start = show(next);
+  anchor = match ?? start; // 찾아간 뒤에는 쪽이 다시 나뉘어도 찾은 말이 있는 쪽을 보인다.
   savePosition(current, anchor);
   queueUpload();
 }
@@ -113,12 +131,14 @@ function layout() {
 }
 
 function render(book) {
-  const paragraphs = toParagraphs(decodeText(book.bytes));
+  paragraphs = toParagraphs(decodeText(book.bytes));
   measure.replaceChildren(...paragraphs.map(createParagraph));
   starts = [0];
   for (const { length } of paragraphs) starts.push(starts.at(-1) + length);
   title.textContent = book.name;
   current = book;
+  found = null;
+  resetSearch();
   const saved = loadPosition(book);
   const exists = saved && saved.index < (paragraphs[saved.paragraph]?.length ?? 0);
   anchor = exists ? saved : { paragraph: 0, index: 0 };
@@ -214,6 +234,16 @@ const keys = {
   End: () => total - 1,
 };
 addEventListener('keydown', (event) => {
+  if (search.open) {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    event.preventDefault(); // Chrome은 Esc를 누르면 검색창을 닫지 않고 검색어부터 지운다.
+    return search.close();
+  }
+  // 브라우저의 찾기는 화면에 있는 한 쪽만 보므로 책 전체를 찾는 검색을 대신 연다.
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.code === 'KeyF' && current) {
+    event.preventDefault();
+    return openSearch();
+  }
   if (event.target === jump || event.target === percent) return;
   if (event.key === 'Escape') return toggleBars();
   if (!keys[event.key] || event.target === fileInput || (event.key === ' ' && event.target.matches('button')) || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -271,6 +301,61 @@ for (const [input, name, move] of [
     input.value = shown[name];
   });
 }
+
+const MAX_RESULTS = 300;
+
+function createResult(match) {
+  const text = paragraphs[match.paragraph];
+  const { before, match: word, after } = excerpt(text, match);
+  const button = document.createElement('button');
+  button.type = 'button';
+  const mark = document.createElement('mark');
+  mark.textContent = word;
+  const place = document.createElement('small');
+  place.textContent = `${percentAt(starts, match)}%`;
+  button.append(before, mark, after, place);
+  button.addEventListener('click', () => {
+    results.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    button.setAttribute('aria-current', 'true');
+    search.close();
+    toggleBars(false); // 찾은 말이 바에 가리지 않게 한다.
+    goTo(pageOf(match), match);
+  });
+  const item = document.createElement('li');
+  item.append(button);
+  return item;
+}
+
+function runSearch() {
+  const matches = findAll(paragraphs, query.value, MAX_RESULTS + 1);
+  const isCut = matches.length > MAX_RESULTS;
+  results.replaceChildren(...matches.slice(0, MAX_RESULTS).map(createResult));
+  results.scrollTop = 0;
+  if (!query.value.trim()) foundLabel.textContent = '';
+  else if (!matches.length) foundLabel.textContent = '찾는 말이 없어요.';
+  else foundLabel.textContent = isCut ? `앞에서부터 ${MAX_RESULTS}곳만 보여요. 더 길게 입력해보세요.` : `${matches.length}곳`;
+}
+
+function openSearch() {
+  search.showModal();
+  // 방금 본 결과가 있으면 거기서 이어 고르도록 자판을 띄우지 않는다.
+  (results.querySelector('[aria-current]') ?? query).focus();
+}
+
+function resetSearch() {
+  search.close();
+  query.value = '';
+  runSearch();
+  findButton.hidden = false;
+}
+
+findButton.addEventListener('click', openSearch);
+searchClose.addEventListener('click', () => search.close());
+search.addEventListener('close', () => document.activeElement.blur()); // 스페이스로 쪽을 넘길 수 있게 한다.
+query.addEventListener('input', runSearch);
+query.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.isComposing) query.blur(); // 폰에서 자판을 내려 결과를 보인다.
+});
 
 const FONT = { min: 13, max: 35, step: 2, initial: 19 };
 let fontSize = Number(localStorage.getItem('fontSize'));
